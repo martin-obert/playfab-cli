@@ -18,24 +18,16 @@ public static class MigrateCommands
 
     public static Command CreateGroup(GlobalOptions globalOptions)
     {
-        var migrationsDirOption = new Option<string>("--migrations-dir")
-        {
-            Description = "Path to migrations directory",
-            DefaultValueFactory = _ => "migrations",
-            Recursive = true,
-        };
-
         var group = new Command("migrate", "Manage PlayFab title configuration migrations");
-        group.Add(migrationsDirOption);
-        group.Add(CreateStatusCommand(globalOptions, migrationsDirOption));
-        group.Add(CreateUpCommand(globalOptions, migrationsDirOption));
-        group.Add(CreateDownCommand(globalOptions, migrationsDirOption));
-        group.Add(CreateCreateCommand(migrationsDirOption));
-        group.Add(CreatePlanGroup(globalOptions, migrationsDirOption));
+        group.Add(CreateStatusCommand(globalOptions));
+        group.Add(CreateUpCommand(globalOptions));
+        group.Add(CreateDownCommand(globalOptions));
+        group.Add(CreateCreateCommand(globalOptions));
+        group.Add(CreatePlanGroup(globalOptions));
         return group;
     }
 
-    private static Command CreateStatusCommand(GlobalOptions globalOptions, Option<string> migrationsDirOption)
+    private static Command CreateStatusCommand(GlobalOptions globalOptions)
     {
         var command = new Command("status", "Show applied and pending migrations");
 
@@ -44,7 +36,7 @@ public static class MigrateCommands
             var titleId = parseResult.GetValue(globalOptions.TitleId);
             var secretKey = parseResult.GetValue(globalOptions.SecretKey);
             var output = parseResult.GetValue(globalOptions.Output);
-            var migrationsDir = parseResult.GetValue(migrationsDirOption)!;
+            var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
 
             PlayFabAuth.RequireCredentials(titleId, secretKey);
 
@@ -88,7 +80,7 @@ public static class MigrateCommands
         return command;
     }
 
-    private static Command CreateUpCommand(GlobalOptions globalOptions, Option<string> migrationsDirOption)
+    private static Command CreateUpCommand(GlobalOptions globalOptions)
     {
         var toOption = new Option<string?>("--to") { Description = "Apply up to and including this migration ID" };
 
@@ -99,7 +91,7 @@ public static class MigrateCommands
         {
             var titleId = parseResult.GetValue(globalOptions.TitleId);
             var secretKey = parseResult.GetValue(globalOptions.SecretKey);
-            var migrationsDir = parseResult.GetValue(migrationsDirOption)!;
+            var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
             var toId = parseResult.GetValue(toOption);
 
             await PlayFabAuth.RequireEntityCredentialsAsync(titleId, secretKey);
@@ -141,7 +133,7 @@ public static class MigrateCommands
         return command;
     }
 
-    private static Command CreateDownCommand(GlobalOptions globalOptions, Option<string> migrationsDirOption)
+    private static Command CreateDownCommand(GlobalOptions globalOptions)
     {
         var toOption = new Option<string?>("--to") { Description = "Rollback down to (but not including) this migration ID" };
 
@@ -152,7 +144,7 @@ public static class MigrateCommands
         {
             var titleId = parseResult.GetValue(globalOptions.TitleId);
             var secretKey = parseResult.GetValue(globalOptions.SecretKey);
-            var migrationsDir = parseResult.GetValue(migrationsDirOption)!;
+            var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
             var toId = parseResult.GetValue(toOption);
 
             await PlayFabAuth.RequireEntityCredentialsAsync(titleId, secretKey);
@@ -206,7 +198,7 @@ public static class MigrateCommands
         return command;
     }
 
-    private static Command CreateCreateCommand(Option<string> migrationsDirOption)
+    private static Command CreateCreateCommand(GlobalOptions globalOptions)
     {
         var nameArgument = new Argument<string>("name") { Description = "Migration name (e.g., add_leaderboards)" };
 
@@ -215,7 +207,7 @@ public static class MigrateCommands
 
         command.SetAction(parseResult =>
         {
-            var migrationsDir = parseResult.GetValue(migrationsDirOption)!;
+            var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
             var name = parseResult.GetValue(nameArgument);
 
             var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
@@ -240,21 +232,16 @@ public static class MigrateCommands
         return command;
     }
 
-    private static Command CreatePlanGroup(GlobalOptions globalOptions, Option<string> migrationsDirOption)
+    private static Command CreatePlanGroup(GlobalOptions globalOptions)
     {
         var planGroup = new Command("plan", "Compare desired-state definitions against PlayFab and generate a migration");
-        planGroup.Add(CreatePlanStatisticsCommand(globalOptions, migrationsDirOption));
-        planGroup.Add(CreatePlanLeaderboardsCommand(globalOptions, migrationsDirOption));
+        planGroup.Add(CreatePlanStatisticsCommand(globalOptions));
+        planGroup.Add(CreatePlanLeaderboardsCommand(globalOptions));
         return planGroup;
     }
 
-    private static Command CreatePlanStatisticsCommand(GlobalOptions globalOptions, Option<string> migrationsDirOption)
+    private static Command CreatePlanStatisticsCommand(GlobalOptions globalOptions)
     {
-        var statisticsDirOption = new Option<string>("--statistics-dir")
-        {
-            Description = "Path to statistic definitions directory",
-            DefaultValueFactory = _ => "statistics",
-        };
         var statisticNameOption = new Option<string?>("--statistic")
         {
             Description = "Reconcile only this statistic (by name). When omitted, reconciles all.",
@@ -269,7 +256,6 @@ public static class MigrateCommands
         };
 
         var command = new Command("statistics", "Reconcile local statistic definition files against PlayFab");
-        command.Add(statisticsDirOption);
         command.Add(statisticNameOption);
         command.Add(includeDeletesOption);
         command.Add(allowRecreateOption);
@@ -278,8 +264,8 @@ public static class MigrateCommands
         {
             var titleId = parseResult.GetValue(globalOptions.TitleId);
             var secretKey = parseResult.GetValue(globalOptions.SecretKey);
-            var migrationsDir = parseResult.GetValue(migrationsDirOption)!;
-            var statisticsDir = parseResult.GetValue(statisticsDirOption)!;
+            var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
+            var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
             var statisticName = parseResult.GetValue(statisticNameOption);
             var includeDeletes = parseResult.GetValue(includeDeletesOption);
             var allowRecreate = parseResult.GetValue(allowRecreateOption);
@@ -377,13 +363,8 @@ public static class MigrateCommands
         return command;
     }
 
-    private static Command CreatePlanLeaderboardsCommand(GlobalOptions globalOptions, Option<string> migrationsDirOption)
+    private static Command CreatePlanLeaderboardsCommand(GlobalOptions globalOptions)
     {
-        var leaderboardsDirOption = new Option<string>("--leaderboards-dir")
-        {
-            Description = "Path to leaderboard definitions directory",
-            DefaultValueFactory = _ => "leaderboards",
-        };
         var leaderboardNameOption = new Option<string?>("--name")
         {
             Description = "Reconcile only this leaderboard (by name). When omitted, reconciles all.",
@@ -398,7 +379,6 @@ public static class MigrateCommands
         };
 
         var command = new Command("leaderboards", "Reconcile local leaderboard definition files against PlayFab");
-        command.Add(leaderboardsDirOption);
         command.Add(leaderboardNameOption);
         command.Add(includeDeletesOption);
         command.Add(allowRecreateOption);
@@ -407,8 +387,8 @@ public static class MigrateCommands
         {
             var titleId = parseResult.GetValue(globalOptions.TitleId);
             var secretKey = parseResult.GetValue(globalOptions.SecretKey);
-            var migrationsDir = parseResult.GetValue(migrationsDirOption)!;
-            var leaderboardsDir = parseResult.GetValue(leaderboardsDirOption)!;
+            var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
+            var leaderboardsDir = parseResult.GetValue(globalOptions.LeaderboardsDir)!;
             var leaderboardName = parseResult.GetValue(leaderboardNameOption);
             var includeDeletes = parseResult.GetValue(includeDeletesOption);
             var allowRecreate = parseResult.GetValue(allowRecreateOption);

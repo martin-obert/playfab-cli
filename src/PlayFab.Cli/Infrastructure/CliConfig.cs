@@ -16,6 +16,9 @@ public sealed class CliConfig
 
     public string? TitleId { get; set; }
     public string? SecretKey { get; set; }
+    public string? MigrationsDir { get; set; }
+    public string? StatisticsDir { get; set; }
+    public string? LeaderboardsDir { get; set; }
 
     [JsonIgnore]
     public string ConfigDirectory { get; private set; } = DefaultConfigDir;

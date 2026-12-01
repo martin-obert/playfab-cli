@@ -13,19 +13,11 @@ public static class StatsCommands
 {
     public static Command CreateGroup(GlobalOptions globalOptions)
     {
-        var statisticsDirOption = new Option<string>("--statistics-dir")
-        {
-            Description = "Path to statistic definitions directory",
-            DefaultValueFactory = _ => "statistics",
-            Recursive = true,
-        };
-
         var group = new Command("stats", "Seed and read back statistic values for synthetic test players");
-        group.Add(statisticsDirOption);
         group.Add(CreateSeedCommand(globalOptions));
         group.Add(CreateGetCommand(globalOptions));
         group.Add(CreateDefinitionCommand(globalOptions));
-        group.Add(CreatePullCommand(globalOptions, statisticsDirOption));
+        group.Add(CreatePullCommand(globalOptions));
         group.Add(CreateNukeCommand(globalOptions));
         return group;
     }
@@ -389,7 +381,7 @@ public static class StatsCommands
         return command;
     }
 
-    private static Command CreatePullCommand(GlobalOptions globalOptions, Option<string> statisticsDirOption)
+    private static Command CreatePullCommand(GlobalOptions globalOptions)
     {
         var statisticOption = new Option<string?>("--statistic")
         {
@@ -410,7 +402,7 @@ public static class StatsCommands
             var secretKey = parseResult.GetValue(globalOptions.SecretKey);
             var statisticName = parseResult.GetValue(statisticOption);
             var pullAll = parseResult.GetValue(allOption);
-            var statisticsDir = parseResult.GetValue(statisticsDirOption)!;
+            var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
 
             if (!pullAll && statisticName is null)
             {

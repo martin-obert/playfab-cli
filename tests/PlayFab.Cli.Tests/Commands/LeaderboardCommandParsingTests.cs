@@ -19,13 +19,32 @@ public class LeaderboardCommandParsingTests
             DefaultValueFactory = _ => OutputFormat.Json,
             Recursive = true,
         };
+        var migrationsDirOption = new Option<string>("--migrations-dir")
+        {
+            DefaultValueFactory = _ => "migrations",
+            Recursive = true,
+        };
+        var statisticsDirOption = new Option<string>("--statistics-dir")
+        {
+            DefaultValueFactory = _ => "statistics",
+            Recursive = true,
+        };
+        var leaderboardsDirOption = new Option<string>("--leaderboards-dir")
+        {
+            DefaultValueFactory = _ => "leaderboards",
+            Recursive = true,
+        };
 
-        _globalOptions = new GlobalOptions(titleIdOption, secretKeyOption, outputOption);
+        _globalOptions = new GlobalOptions(titleIdOption, secretKeyOption, outputOption,
+            migrationsDirOption, statisticsDirOption, leaderboardsDirOption);
 
         _rootCommand = new RootCommand("test");
         _rootCommand.Add(titleIdOption);
         _rootCommand.Add(secretKeyOption);
         _rootCommand.Add(outputOption);
+        _rootCommand.Add(migrationsDirOption);
+        _rootCommand.Add(statisticsDirOption);
+        _rootCommand.Add(leaderboardsDirOption);
         _rootCommand.Add(LeaderboardCommands.CreateGroup(_globalOptions));
     }
 
@@ -106,7 +125,7 @@ public class LeaderboardCommandParsingTests
     [Fact]
     public void LeaderboardPull_ParsesLeaderboardsDirOption()
     {
-        var result = _rootCommand.Parse("leaderboard --leaderboards-dir custom/path pull --all");
+        var result = _rootCommand.Parse("--leaderboards-dir custom/path leaderboard pull --all");
         Assert.Empty(result.Errors);
     }
 

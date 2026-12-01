@@ -43,6 +43,22 @@ public class CliConfigTests : IDisposable
     }
 
     [Fact]
+    public void Save_ThenLoad_RoundTripsDirectoryPaths()
+    {
+        var config = CliConfig.Load(_tempDir);
+        config.MigrationsDir = "my-migrations";
+        config.StatisticsDir = "my-stats";
+        config.LeaderboardsDir = "my-lbs";
+        config.Save();
+
+        var loaded = CliConfig.Load(_tempDir);
+
+        Assert.Equal("my-migrations", loaded.MigrationsDir);
+        Assert.Equal("my-stats", loaded.StatisticsDir);
+        Assert.Equal("my-lbs", loaded.LeaderboardsDir);
+    }
+
+    [Fact]
     public void Save_PartialUpdate_PreservesExistingValues()
     {
         var config = CliConfig.Load(_tempDir);

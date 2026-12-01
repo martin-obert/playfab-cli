@@ -26,12 +26,40 @@ var outputOption = new Option<OutputFormat>("--output", "-o")
     Recursive = true,
 };
 
-var globalOptions = new GlobalOptions(titleIdOption, secretKeyOption, outputOption);
+var config = CliConfig.Load();
+
+var migrationsDirOption = new Option<string>("--migrations-dir")
+{
+    Description = "Path to migrations directory (overrides config; default: \"migrations\")",
+    DefaultValueFactory = _ => config.MigrationsDir ?? "migrations",
+    Recursive = true,
+};
+
+var statisticsDirOption = new Option<string>("--statistics-dir")
+{
+    Description = "Path to statistic definitions directory (overrides config; default: \"statistics\")",
+    DefaultValueFactory = _ => config.StatisticsDir ?? "statistics",
+    Recursive = true,
+};
+
+var leaderboardsDirOption = new Option<string>("--leaderboards-dir")
+{
+    Description = "Path to leaderboard definitions directory (overrides config; default: \"leaderboards\")",
+    DefaultValueFactory = _ => config.LeaderboardsDir ?? "leaderboards",
+    Recursive = true,
+};
+
+var globalOptions = new GlobalOptions(
+    titleIdOption, secretKeyOption, outputOption,
+    migrationsDirOption, statisticsDirOption, leaderboardsDirOption);
 
 var rootCommand = new RootCommand("PlayFab CLI — configure PlayFab titles from declarative configuration files");
 rootCommand.Add(titleIdOption);
 rootCommand.Add(secretKeyOption);
 rootCommand.Add(outputOption);
+rootCommand.Add(migrationsDirOption);
+rootCommand.Add(statisticsDirOption);
+rootCommand.Add(leaderboardsDirOption);
 rootCommand.Add(ConfigCommands.CreateGroup(globalOptions));
 rootCommand.Add(MigrateCommands.CreateGroup(globalOptions));
 rootCommand.Add(PlayersCommands.CreateGroup(globalOptions));
