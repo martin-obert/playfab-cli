@@ -28,23 +28,27 @@ public static class ConfigCommands
         command.Add(statisticsDirOption);
         command.Add(leaderboardsDirOption);
 
-        command.SetAction(parseResult =>
+        command.SetAction((parseResult, ct) =>
         {
-            var titleId = parseResult.GetValue(titleIdOption);
-            var secretKey = parseResult.GetValue(secretKeyOption);
-            var migrationsDir = parseResult.GetValue(migrationsDirOption);
-            var statisticsDir = parseResult.GetValue(statisticsDirOption);
-            var leaderboardsDir = parseResult.GetValue(leaderboardsDirOption);
+            return CommandRunner.RunAsync(() =>
+            {
+                var titleId = parseResult.GetValue(titleIdOption);
+                var secretKey = parseResult.GetValue(secretKeyOption);
+                var migrationsDir = parseResult.GetValue(migrationsDirOption);
+                var statisticsDir = parseResult.GetValue(statisticsDirOption);
+                var leaderboardsDir = parseResult.GetValue(leaderboardsDirOption);
 
-            var config = CliConfig.Load();
-            if (titleId is not null) config.TitleId = titleId;
-            if (secretKey is not null) config.SecretKey = secretKey;
-            if (migrationsDir is not null) config.MigrationsDir = migrationsDir;
-            if (statisticsDir is not null) config.StatisticsDir = statisticsDir;
-            if (leaderboardsDir is not null) config.LeaderboardsDir = leaderboardsDir;
-            config.Save();
+                var config = CliConfig.Load();
+                if (titleId is not null) config.TitleId = titleId;
+                if (secretKey is not null) config.SecretKey = secretKey;
+                if (migrationsDir is not null) config.MigrationsDir = migrationsDir;
+                if (statisticsDir is not null) config.StatisticsDir = statisticsDir;
+                if (leaderboardsDir is not null) config.LeaderboardsDir = leaderboardsDir;
+                config.Save();
 
-            Console.WriteLine("Configuration saved.");
+                Console.Error.WriteLine("Configuration saved.");
+                return Task.FromResult(ExitCodes.Success);
+            });
         });
 
         return command;
@@ -54,33 +58,38 @@ public static class ConfigCommands
     {
         var command = new Command("show", "Display the resolved configuration (secrets masked)");
 
-        command.SetAction(parseResult =>
+        command.SetAction((parseResult, ct) =>
         {
-            var titleId = parseResult.GetValue(globalOptions.TitleId);
-            var secretKey = parseResult.GetValue(globalOptions.SecretKey);
-            var output = parseResult.GetValue(globalOptions.Output);
-            var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
-            var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
-            var leaderboardsDir = parseResult.GetValue(globalOptions.LeaderboardsDir)!;
-
-            var persisted = CliConfig.Load();
-            var resolved = CredentialResolver.Resolve(titleId, secretKey);
-
-            var data = new Dictionary<string, string>
+            return CommandRunner.RunAsync(() =>
             {
-                ["TitleId"] = resolved.TitleId ?? "(not set)",
-                ["SecretKey"] = MaskSecret(resolved.SecretKey),
-                ["Source: TitleId"] = CredentialResolver.DescribeSource(titleId, "PLAYFAB_TITLE_ID", persisted.TitleId),
-                ["Source: SecretKey"] = CredentialResolver.DescribeSource(secretKey, "PLAYFAB_SECRET_KEY", persisted.SecretKey),
-                ["MigrationsDir"] = migrationsDir,
-                ["StatisticsDir"] = statisticsDir,
-                ["LeaderboardsDir"] = leaderboardsDir,
-            };
+                var titleId = parseResult.GetValue(globalOptions.TitleId);
+                var secretKey = parseResult.GetValue(globalOptions.SecretKey);
+                var output = parseResult.GetValue(globalOptions.Output);
+                var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
+                var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
+                var leaderboardsDir = parseResult.GetValue(globalOptions.LeaderboardsDir)!;
 
-            if (output == OutputFormat.Table)
-                OutputHelper.WriteTable("PlayFab Configuration", data);
-            else
-                OutputHelper.WriteJson(data);
+                var persisted = CliConfig.Load();
+                var resolved = CredentialResolver.Resolve(titleId, secretKey);
+
+                var data = new Dictionary<string, string>
+                {
+                    ["TitleId"] = resolved.TitleId ?? "(not set)",
+                    ["SecretKey"] = MaskSecret(resolved.SecretKey),
+                    ["Source: TitleId"] = CredentialResolver.DescribeSource(titleId, "PLAYFAB_TITLE_ID", persisted.TitleId),
+                    ["Source: SecretKey"] = CredentialResolver.DescribeSource(secretKey, "PLAYFAB_SECRET_KEY", persisted.SecretKey),
+                    ["MigrationsDir"] = migrationsDir,
+                    ["StatisticsDir"] = statisticsDir,
+                    ["LeaderboardsDir"] = leaderboardsDir,
+                };
+
+                if (output == OutputFormat.Table)
+                    OutputHelper.WriteTable("PlayFab Configuration", data);
+                else
+                    OutputHelper.WriteJson(data);
+
+                return Task.FromResult(ExitCodes.Success);
+            });
         });
 
         return command;
