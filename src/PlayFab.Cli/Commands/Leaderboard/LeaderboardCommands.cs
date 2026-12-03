@@ -15,6 +15,7 @@ public static class LeaderboardCommands
     {
         var group = new Command("leaderboard", "Read back leaderboard rankings and definitions");
         group.Add(CreateGetCommand(globalOptions));
+        group.Add(CreateClearCommand(globalOptions));
         group.Add(CreateDefinitionGroup(globalOptions));
         group.Add(CreateNukeCommand(globalOptions));
         return group;
@@ -124,6 +125,101 @@ public static class LeaderboardCommands
                     }),
                 });
             }
+        });
+
+        return command;
+    }
+
+    private static Command CreateClearCommand(GlobalOptions globalOptions)
+    {
+        var nameOption = new Option<string>("--name")
+        {
+            Description = "Name of the leaderboard to clear entries from",
+            Required = true,
+        };
+        var playerIdOption = new Option<string[]>("--player-id")
+        {
+            Description = "Player entity ID(s) to remove from the leaderboard",
+            Required = true,
+            Arity = ArgumentArity.OneOrMore,
+        };
+
+        var command = new Command("clear", "Remove specific player entries from a leaderboard (clears linked statistics automatically)");
+        command.Add(nameOption);
+        command.Add(playerIdOption);
+
+        command.SetAction(async parseResult =>
+        {
+            var titleId = parseResult.GetValue(globalOptions.TitleId);
+            var secretKey = parseResult.GetValue(globalOptions.SecretKey);
+            var name = parseResult.GetRequiredValue(nameOption);
+            var playerIds = parseResult.GetRequiredValue(playerIdOption);
+            var output = parseResult.GetValue(globalOptions.Output);
+
+            await PlayFabAuth.RequireEntityCredentialsAsync(titleId, secretKey);
+
+            List<string> linkedStatisticNames;
+            try
+            {
+                linkedStatisticNames = await LeaderboardClearService.GetLinkedStatisticNamesAsync(name);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex.Message);
+                return;
+            }
+
+            if (linkedStatisticNames.Count > 0)
+                Console.WriteLine($"Leaderboard '{name}' has linked statistics: {string.Join(", ", linkedStatisticNames)}. Player statistics will be cleared to remove leaderboard entries.");
+
+            var results = new List<(string PlayerId, bool Success, string? Error)>();
+            for (var i = 0; i < playerIds.Length; i++)
+            {
+                var playerId = playerIds[i];
+                try
+                {
+                    await LeaderboardClearService.ClearPlayerAsync(name, playerId, linkedStatisticNames);
+                    results.Add((playerId, true, null));
+                }
+                catch (Exception ex)
+                {
+                    results.Add((playerId, false, ex.Message));
+                }
+
+                if (playerIds.Length > 10)
+                    await Task.Delay(100);
+            }
+
+            if (output == OutputFormat.Table)
+            {
+                var table = new SpectreTable()
+                    .Title($"Leaderboard '{name}' — clear results")
+                    .Border(TableBorder.Rounded);
+                table.AddColumn("Player Entity ID");
+                table.AddColumn("Status");
+
+                foreach (var (playerId, success, error) in results)
+                    table.AddRow(playerId, success ? "cleared" : $"FAILED: {error}");
+
+                AnsiConsole.Write(table);
+            }
+            else
+            {
+                OutputHelper.WriteJson(new
+                {
+                    leaderboard = name,
+                    linkedStatistics = linkedStatisticNames,
+                    results = results.Select(r => new
+                    {
+                        playerEntityId = r.PlayerId,
+                        status = r.Success ? "cleared" : "failed",
+                        error = r.Error,
+                    }),
+                });
+            }
+
+            var cleared = results.Count(r => r.Success);
+            Console.WriteLine($"{cleared}/{playerIds.Length} player(s) cleared from leaderboard '{name}'.");
         });
 
         return command;

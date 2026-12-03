@@ -138,6 +138,45 @@ public class LeaderboardCommandParsingTests
         Assert.Equal("GLOBAL", result.GetValue(_globalOptions.TitleId));
     }
 
+    // --- clear ---
+
+    [Fact]
+    public void LeaderboardClear_ParsesWithRequiredOptions()
+    {
+        var result = _rootCommand.Parse("leaderboard clear --name TopScores --player-id ABC123");
+        Assert.Empty(result.Errors);
+    }
+
+    [Fact]
+    public void LeaderboardClear_MissingName_ReturnsParseError()
+    {
+        var result = _rootCommand.Parse("leaderboard clear --player-id ABC123");
+        Assert.NotEmpty(result.Errors);
+    }
+
+    [Fact]
+    public void LeaderboardClear_MissingPlayerId_ReturnsParseError()
+    {
+        var result = _rootCommand.Parse("leaderboard clear --name TopScores");
+        Assert.NotEmpty(result.Errors);
+    }
+
+    [Fact]
+    public void LeaderboardClear_MultiplePlayerIds_ParsesSuccessfully()
+    {
+        var result = _rootCommand.Parse("leaderboard clear --name TopScores --player-id ABC123 --player-id DEF456");
+        Assert.Empty(result.Errors);
+    }
+
+    [Fact]
+    public void LeaderboardClear_GlobalOptionsPropagated()
+    {
+        var result = _rootCommand.Parse("--title-id GLOBAL leaderboard clear --name TopScores --player-id ABC123");
+
+        Assert.Empty(result.Errors);
+        Assert.Equal("GLOBAL", result.GetValue(_globalOptions.TitleId));
+    }
+
     // --- nuke ---
 
     [Fact]

@@ -231,6 +231,8 @@ Like statistics, a leaderboard column has an optional local `type` annotation (s
 
 `playfab leaderboard definition --name <name>` displays the leaderboard's *definition* straight from `GetLeaderboardDefinitionAsync`: entity type, current version, size limit, reset interval, max queryable versions, created/last-reset timestamps, and each column's sort direction plus linked statistic (if any).
 
+`playfab leaderboard clear --name <name> --player-id <entity-id> [--player-id ...]` removes specific player entries from a leaderboard. Accepts any player entity ID (not restricted to synthetic players). For linked leaderboards, auto-detects the linked statistics via `GetLeaderboardDefinitionAsync`, then calls `PlayFabProgressionAPI.DeleteStatisticsAsync` to clear the player's statistics (which auto-removes the leaderboard entries — PlayFab keeps linked columns in sync). For non-linked leaderboards, calls `DeleteLeaderboardEntriesAsync` directly. Reports per-player success/failure. Implementation: `LeaderboardClearService` (`Infrastructure/LeaderboardClearService.cs`) handles the orchestration, `CreateClearCommand` in `LeaderboardCommands.cs` wires the CLI.
+
 `playfab leaderboard nuke` deletes **every** leaderboard definition on the title — same pattern as `stats nuke`: fetches all definitions via `LeaderboardDefinitionStore.FetchAllFromPlayFabAsync`, calls `LinkedDefinitionDeleter.DeleteLeaderboardAsync` for each, continues past individual failures, reports a final `deleted/total` count. Irreversible and unscoped. Thanks to `LinkedDefinitionDeleter`'s auto-unlink-and-retry, `stats nuke` and `leaderboard nuke` are order-independent — either can run first.
 
 ### Code Generation (`playfab codegen`)
