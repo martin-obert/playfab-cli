@@ -1,0 +1,227 @@
+# Definition Files
+
+Definition files are YAML files that describe the **desired state** of statistics and leaderboards on a PlayFab title. They're separate from migration files — migrations are imperative ("do this"), definitions are declarative ("it should look like this").
+
+The workflow: edit definition files to describe what you want, then run `playfab migrate plan` to generate a migration that brings PlayFab in line with your definitions.
+
+## Statistic Definitions
+
+Stored as one file per statistic in the `statistics/` directory (configurable via `--statistics-dir`).
+
+### Format
+
+`statistics/PlayerScore.yml`:
+
+```yaml
+name: PlayerScore
+entityType: title_player_account
+resetInterval: Month
+maxQueryableVersions: 3
+columns:
+  - name: Value
+    aggregationMethod: Sum
+    type: int32
+```
+
+### Fields
+
+| Field | Required | Default | Description |
+|-------|----------|---------|-------------|
+| `name` | Yes | | Statistic name (must match filename) |
+| `entityType` | No | `title_player_account` | PlayFab entity type |
+| `resetInterval` | No | `Manual` | `Manual`, `Hour`, `Day`, `Week`, or `Month` |
+| `maxQueryableVersions` | No | `1` | Number of historical versions to retain |
+| `columns` | Yes | | List of column definitions |
+
+### Column Fields
+
+| Field | Required | Default | Description |
+|-------|----------|---------|-------------|
+| `name` | Yes | | Column name |
+| `aggregationMethod` | Yes | | `Last`, `Min`, `Max`, or `Sum` |
+| `type` | No | `string` | Local annotation for code generation (see [type table](#column-type-vocabulary)) |
+
+The `type` field is a local annotation only — PlayFab has no column type concept (values are always transmitted as strings). It controls the C# type used by `playfab codegen` and is excluded from reconciler drift comparison.
+
+### Examples
+
+**Single-column statistic (most common):**
+
+```yaml
+name: PlayerScore
+columns:
+  - name: Value
+    aggregationMethod: Sum
+    type: int32
+```
+
+**Multi-column statistic:**
+
+```yaml
+name: RaceResult
+resetInterval: Manual
+maxQueryableVersions: 1
+columns:
+  - name: Time
+    aggregationMethod: Min
+    type: float32
+  - name: Distance
+    aggregationMethod: Max
+    type: int32
+```
+
+---
+
+## Leaderboard Definitions
+
+Stored as one file per leaderboard in the `leaderboards/` directory (configurable via `--leaderboards-dir`).
+
+### Format
+
+`leaderboards/TopScores.yml`:
+
+```yaml
+name: TopScores
+entityType: title_player_account
+resetInterval: Month
+maxQueryableVersions: 3
+sizeLimit: 500
+columns:
+  - name: Score
+    sortDirection: Descending
+    linkedStatistic: PlayerScore
+    linkedStatisticColumn: Value
+  - name: Rank
+    sortDirection: Ascending
+    type: int32
+```
+
+### Fields
+
+| Field | Required | Default | Description |
+|-------|----------|---------|-------------|
+| `name` | Yes | | Leaderboard name (must match filename) |
+| `entityType` | No | `title_player_account` | PlayFab entity type |
+| `resetInterval` | No | `Manual` | `Manual`, `Hour`, `Day`, `Week`, or `Month` |
+| `maxQueryableVersions` | No | `1` | Number of historical versions to retain |
+| `sizeLimit` | No | `1000` | Maximum number of ranked entries |
+| `columns` | Yes | | List of column definitions |
+
+### Column Fields
+
+| Field | Required | Default | Description |
+|-------|----------|---------|-------------|
+| `name` | Yes | | Column name |
+| `sortDirection` | Yes | | `Ascending` or `Descending` |
+| `linkedStatistic` | No | | Statistic to link to (must pair with `linkedStatisticColumn`) |
+| `linkedStatisticColumn` | No | | Column within the linked statistic (must pair with `linkedStatistic`) |
+| `type` | No | *(see below)* | Local annotation for code generation |
+
+**Type resolution for leaderboard columns:**
+1. Explicit `type` on the column — always wins
+2. Linked statistic column's `type` — inherited automatically when `linkedStatistic`/`linkedStatisticColumn` are set
+3. `string` — fallback when neither of the above applies
+
+### Examples
+
+**Leaderboard with linked statistic columns:**
+
+```yaml
+name: TopScores
+sizeLimit: 500
+resetInterval: Month
+columns:
+  - name: Score
+    sortDirection: Descending
+    linkedStatistic: PlayerScore
+    linkedStatisticColumn: Value
+```
+
+**Leaderboard with plain (unlinked) columns:**
+
+```yaml
+name: WeeklyRanking
+sizeLimit: 100
+resetInterval: Week
+columns:
+  - name: Points
+    sortDirection: Descending
+    type: int32
+  - name: GamesPlayed
+    sortDirection: Descending
+    type: int32
+```
+
+**Mixed linked and plain columns:**
+
+```yaml
+name: RaceLeaderboard
+sizeLimit: 1000
+columns:
+  - name: BestTime
+    sortDirection: Ascending
+    linkedStatistic: RaceResult
+    linkedStatisticColumn: Time
+  - name: TotalRaces
+    sortDirection: Descending
+    type: int32
+```
+
+---
+
+## Column Type Vocabulary
+
+Used by the `type` field on both statistic and leaderboard columns. Controls the C# type generated by `playfab codegen`.
+
+| `type` | C# Type | | `type` | C# Type |
+|--------|---------|---|--------|---------|
+| `string` | `string` | | `uint8` | `byte` |
+| `bool` | `bool` | | `uint16` | `ushort` |
+| `number` | `float` | | `uint32` | `uint` |
+| `int8` | `sbyte` | | `uint64` | `ulong` |
+| `int16` | `short` | | `float32` | `float` |
+| `int32` | `int` | | `float64` | `double` |
+| `int64` | `long` | | | |
+
+`number` is a legacy alias for `float32`.
+
+---
+
+## Pulling Definitions from PlayFab
+
+To bootstrap definition files from an existing title:
+
+```bash
+# Pull all statistics
+playfab stats definition pull --all
+
+# Pull all leaderboards
+playfab leaderboard definition pull --all
+
+# Pull a single statistic
+playfab stats definition pull --statistic PlayerScore
+```
+
+Pull always overwrites existing files — it's a fresh snapshot from PlayFab. Runtime metadata (version, created, lastResetTime, linkedLeaderboardNames) is excluded from the saved files since it belongs to PlayFab and would drift.
+
+## Reconciliation with `migrate plan`
+
+Once you have definition files, use `migrate plan` to generate migrations from the diff between local files and PlayFab:
+
+```bash
+# Compare statistic definitions
+playfab migrate plan statistics
+
+# Compare leaderboard definitions
+playfab migrate plan leaderboards
+```
+
+Reconciliation rules:
+
+| Scenario | Default Behavior | With Flag |
+|----------|-----------------|-----------|
+| Local-only definition | `create` step generated | — |
+| PlayFab-only definition | Warning printed | `--include-deletes`: `delete` step generated |
+| Column/entity-type mismatch | Warning printed | `--allow-recreate`: delete+create pair (destructive) |
+| Version config drift (resetInterval, maxQueryableVersions, sizeLimit) | Warning printed | — (`update` not yet implemented) |
+| Matching | Synced, no action | — |
