@@ -140,8 +140,10 @@ public static class LeaderboardDefinitionStore
 
         do
         {
-            var result = await PlayFabProgressionAPI.ListLeaderboardDefinitionsAsync(
-                new ListLeaderboardDefinitionsRequest { SkipToken = skipToken });
+            var token = skipToken;
+            var result = await PlayFabRetry.ExecuteWithThrottleRetryAsync(() =>
+                PlayFabProgressionAPI.ListLeaderboardDefinitionsAsync(
+                    new ListLeaderboardDefinitionsRequest { SkipToken = token }));
 
             if (result.Error is not null)
                 throw new InvalidOperationException($"ListLeaderboardDefinitions failed: {result.Error.ErrorMessage}");

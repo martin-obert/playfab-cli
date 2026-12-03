@@ -5,35 +5,39 @@ namespace PlayFab.Cli.Infrastructure;
 
 public static class LeaderboardClearService
 {
-    public static async Task<List<string>> GetLinkedStatisticNamesAsync(string leaderboardName)
+    public sealed record LeaderboardLinkInfo(string EntityType, List<string> LinkedStatisticNames);
+
+    public static async Task<LeaderboardLinkInfo> GetLeaderboardInfoAsync(string leaderboardName)
     {
         var result = await PlayFabRetry.ExecuteWithThrottleRetryAsync(() =>
             PlayFabProgressionAPI.GetLeaderboardDefinitionAsync(new GetLeaderboardDefinitionRequest { Name = leaderboardName }));
 
         if (result.Error is not null)
-            throw new InvalidOperationException($"Failed to get leaderboard definition '{leaderboardName}': {result.Error.ErrorMessage}");
+            throw PlayFabCallException.FromError(result.Error, "GetLeaderboardDefinition", leaderboardName);
 
-        return (result.Result.Columns ?? [])
+        var entityType = result.Result.EntityType ?? "title_player_account";
+        var linkedStats = (result.Result.Columns ?? [])
             .Select(c => c.LinkedStatisticColumn?.LinkedStatisticName)
-            .Where(n => n is not null)
+            .OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList()!;
+            .ToList();
+
+        return new LeaderboardLinkInfo(entityType, linkedStats);
     }
 
-    public static async Task ClearPlayerAsync(string leaderboardName, string playerEntityId, List<string> linkedStatisticNames)
+    public static async Task ClearPlayerAsync(string leaderboardName, string playerEntityId, string entityType, List<string> linkedStatisticNames)
     {
         if (linkedStatisticNames.Count > 0)
         {
             var result = await PlayFabRetry.ExecuteWithThrottleRetryAsync(() =>
                 PlayFabProgressionAPI.DeleteStatisticsAsync(new DeleteStatisticsRequest
                 {
-                    Entity = new EntityKey { Id = playerEntityId, Type = "title_player_account" },
+                    Entity = new EntityKey { Id = playerEntityId, Type = entityType },
                     Statistics = linkedStatisticNames.Select(n => new StatisticDelete { Name = n }).ToList(),
                 }));
 
             if (result.Error is not null)
-                throw new InvalidOperationException(
-                    $"Failed to clear statistics for player '{playerEntityId}' on leaderboard '{leaderboardName}': {result.Error.ErrorMessage}");
+                throw PlayFabCallException.FromError(result.Error, "DeleteStatistics", leaderboardName);
         }
         else
         {
@@ -45,8 +49,7 @@ public static class LeaderboardClearService
                 }));
 
             if (result.Error is not null)
-                throw new InvalidOperationException(
-                    $"Failed to clear player '{playerEntityId}' from leaderboard '{leaderboardName}': {result.Error.ErrorMessage}");
+                throw PlayFabCallException.FromError(result.Error, "DeleteLeaderboardEntries", leaderboardName);
         }
     }
 }
