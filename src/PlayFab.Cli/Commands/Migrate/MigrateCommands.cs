@@ -31,50 +31,55 @@ public static class MigrateCommands
     {
         var command = new Command("status", "Show applied and pending migrations");
 
-        command.SetAction(async parseResult =>
+        command.SetAction(async (parseResult, ct) =>
         {
-            var titleId = parseResult.GetValue(globalOptions.TitleId);
-            var secretKey = parseResult.GetValue(globalOptions.SecretKey);
-            var output = parseResult.GetValue(globalOptions.Output);
-            var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
-
-            PlayFabAuth.RequireCredentials(titleId, secretKey);
-
-            var localMigrations = MigrationLoader.LoadAll(migrationsDir);
-            var ledger = await MigrationLedgerService.ReadLedgerAsync();
-            var appliedIds = ledger.AppliedMigrations.Select(r => r.Id).ToHashSet();
-
-            var rows = localMigrations.Select(m =>
+            return await CommandRunner.RunAsync(async () =>
             {
-                var record = ledger.AppliedMigrations.FirstOrDefault(r => r.Id == m.Id);
-                return new
+                var titleId = parseResult.GetValue(globalOptions.TitleId);
+                var secretKey = parseResult.GetValue(globalOptions.SecretKey);
+                var output = parseResult.GetValue(globalOptions.Output);
+                var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
+
+                PlayFabAuth.RequireCredentials(titleId, secretKey);
+
+                var localMigrations = MigrationLoader.LoadAll(migrationsDir);
+                var ledger = await MigrationLedgerService.ReadLedgerAsync();
+                var appliedIds = ledger.AppliedMigrations.Select(r => r.Id).ToHashSet();
+
+                var rows = localMigrations.Select(m =>
                 {
-                    Id = m.Id,
-                    Name = m.Name,
-                    Status = appliedIds.Contains(m.Id) ? "Applied" : "Pending",
-                    AppliedAt = record?.AppliedAt.ToString("o") ?? "",
-                };
-            }).ToList();
+                    var record = ledger.AppliedMigrations.FirstOrDefault(r => r.Id == m.Id);
+                    return new
+                    {
+                        Id = m.Id,
+                        Name = m.Name,
+                        Status = appliedIds.Contains(m.Id) ? "Applied" : "Pending",
+                        AppliedAt = record?.AppliedAt.ToString("o") ?? "",
+                    };
+                }).ToList();
 
-            if (output == OutputFormat.Table)
-            {
-                var table = new SpectreTable()
-                    .Title("Migration Status")
-                    .Border(TableBorder.Rounded);
-                table.AddColumn("ID");
-                table.AddColumn("Name");
-                table.AddColumn("Status");
-                table.AddColumn("Applied At");
+                if (output == OutputFormat.Table)
+                {
+                    var table = new SpectreTable()
+                        .Title("Migration Status")
+                        .Border(TableBorder.Rounded);
+                    table.AddColumn("ID");
+                    table.AddColumn("Name");
+                    table.AddColumn("Status");
+                    table.AddColumn("Applied At");
 
-                foreach (var row in rows)
-                    table.AddRow(row.Id, row.Name, row.Status, row.AppliedAt);
+                    foreach (var row in rows)
+                        table.AddRow(row.Id, row.Name, row.Status, row.AppliedAt);
 
-                AnsiConsole.Write(table);
-            }
-            else
-            {
-                OutputHelper.WriteJson(rows);
-            }
+                    AnsiConsole.Write(table);
+                }
+                else
+                {
+                    OutputHelper.WriteJson(rows);
+                }
+
+                return ExitCodes.Success;
+            });
         });
 
         return command;
@@ -87,47 +92,54 @@ public static class MigrateCommands
         var command = new Command("up", "Apply pending migrations");
         command.Add(toOption);
 
-        command.SetAction(async parseResult =>
+        command.SetAction(async (parseResult, ct) =>
         {
-            var titleId = parseResult.GetValue(globalOptions.TitleId);
-            var secretKey = parseResult.GetValue(globalOptions.SecretKey);
-            var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
-            var toId = parseResult.GetValue(toOption);
-
-            await PlayFabAuth.RequireEntityCredentialsAsync(titleId, secretKey);
-
-            var localMigrations = MigrationLoader.LoadAll(migrationsDir);
-            var ledger = await MigrationLedgerService.ReadLedgerAsync();
-            var appliedIds = ledger.AppliedMigrations.Select(r => r.Id).ToHashSet();
-
-            var pending = localMigrations.Where(m => !appliedIds.Contains(m.Id)).ToList();
-            if (toId is not null)
-                pending = pending.Where(m => string.Compare(m.Id, toId, StringComparison.Ordinal) <= 0).ToList();
-
-            if (pending.Count == 0)
+            return await CommandRunner.RunAsync(async () =>
             {
-                Console.WriteLine("No pending migrations.");
-                return;
-            }
+                var titleId = parseResult.GetValue(globalOptions.TitleId);
+                var secretKey = parseResult.GetValue(globalOptions.SecretKey);
+                var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
+                var toId = parseResult.GetValue(toOption);
 
-            var applied = 0;
-            foreach (var migration in pending)
-            {
-                Console.Write($"Applying {migration.Id}_{migration.Name}...");
-                var result = await MigrationRunner.ApplyAsync(migration, ledger);
-                if (result.Success)
-                {
-                    Console.WriteLine(" done.");
-                    applied++;
-                }
-                else
-                {
-                    Console.WriteLine($" FAILED: {result.ErrorMessage}");
-                    break;
-                }
-            }
+                await PlayFabAuth.RequireEntityCredentialsAsync(titleId, secretKey);
 
-            Console.WriteLine($"{applied}/{pending.Count} migration(s) applied.");
+                var localMigrations = MigrationLoader.LoadAll(migrationsDir);
+                var ledger = await MigrationLedgerService.ReadLedgerAsync();
+                var appliedIds = ledger.AppliedMigrations.Select(r => r.Id).ToHashSet();
+
+                var pending = localMigrations.Where(m => !appliedIds.Contains(m.Id)).ToList();
+                if (toId is not null)
+                    pending = pending.Where(m => string.Compare(m.Id, toId, StringComparison.Ordinal) <= 0).ToList();
+
+                if (pending.Count == 0)
+                {
+                    Console.Error.WriteLine("No pending migrations.");
+                    return ExitCodes.Success;
+                }
+
+                var applied = 0;
+                foreach (var migration in pending)
+                {
+                    Console.Error.Write($"Applying {migration.Id}_{migration.Name}...");
+                    var result = await MigrationRunner.ApplyAsync(migration, ledger);
+                    if (result.Success)
+                    {
+                        Console.Error.WriteLine(" done.");
+                        applied++;
+                    }
+                    else
+                    {
+                        Console.Error.WriteLine($" FAILED: {result.ErrorMessage}");
+                        break;
+                    }
+                }
+
+                Console.Error.WriteLine($"{applied}/{pending.Count} migration(s) applied.");
+
+                if (applied == 0) return ExitCodes.Failure;
+                if (applied < pending.Count) return ExitCodes.PartialFailure;
+                return ExitCodes.Success;
+            });
         });
 
         return command;
@@ -140,59 +152,66 @@ public static class MigrateCommands
         var command = new Command("down", "Rollback applied migrations");
         command.Add(toOption);
 
-        command.SetAction(async parseResult =>
+        command.SetAction(async (parseResult, ct) =>
         {
-            var titleId = parseResult.GetValue(globalOptions.TitleId);
-            var secretKey = parseResult.GetValue(globalOptions.SecretKey);
-            var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
-            var toId = parseResult.GetValue(toOption);
-
-            await PlayFabAuth.RequireEntityCredentialsAsync(titleId, secretKey);
-
-            var localMigrations = MigrationLoader.LoadAll(migrationsDir);
-            var ledger = await MigrationLedgerService.ReadLedgerAsync();
-            var localById = localMigrations.ToDictionary(m => m.Id);
-
-            List<MigrationFile> toRollback;
-            if (toId is not null)
+            return await CommandRunner.RunAsync(async () =>
             {
-                toRollback = ledger.AppliedMigrations
-                    .Where(r => string.Compare(r.Id, toId, StringComparison.Ordinal) > 0)
-                    .OrderByDescending(r => r.Id)
-                    .Select(r => localById.GetValueOrDefault(r.Id))
-                    .Where(m => m is not null)
-                    .ToList()!;
-            }
-            else
-            {
-                var last = ledger.AppliedMigrations.MaxBy(r => r.Id);
-                toRollback = last is not null && localById.TryGetValue(last.Id, out var m) ? [m] : [];
-            }
+                var titleId = parseResult.GetValue(globalOptions.TitleId);
+                var secretKey = parseResult.GetValue(globalOptions.SecretKey);
+                var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
+                var toId = parseResult.GetValue(toOption);
 
-            if (toRollback.Count == 0)
-            {
-                Console.WriteLine("No migrations to rollback.");
-                return;
-            }
+                await PlayFabAuth.RequireEntityCredentialsAsync(titleId, secretKey);
 
-            var rolledBack = 0;
-            foreach (var migration in toRollback)
-            {
-                Console.Write($"Rolling back {migration.Id}_{migration.Name}...");
-                var result = await MigrationRunner.RollbackAsync(migration, ledger);
-                if (result.Success)
+                var localMigrations = MigrationLoader.LoadAll(migrationsDir);
+                var ledger = await MigrationLedgerService.ReadLedgerAsync();
+                var localById = localMigrations.ToDictionary(m => m.Id);
+
+                List<MigrationFile> toRollback;
+                if (toId is not null)
                 {
-                    Console.WriteLine(" done.");
-                    rolledBack++;
+                    toRollback = ledger.AppliedMigrations
+                        .Where(r => string.Compare(r.Id, toId, StringComparison.Ordinal) > 0)
+                        .OrderByDescending(r => r.Id)
+                        .Select(r => localById.GetValueOrDefault(r.Id))
+                        .Where(m => m is not null)
+                        .ToList()!;
                 }
                 else
                 {
-                    Console.WriteLine($" FAILED: {result.ErrorMessage}");
-                    break;
+                    var last = ledger.AppliedMigrations.MaxBy(r => r.Id);
+                    toRollback = last is not null && localById.TryGetValue(last.Id, out var m) ? [m] : [];
                 }
-            }
 
-            Console.WriteLine($"{rolledBack}/{toRollback.Count} migration(s) rolled back.");
+                if (toRollback.Count == 0)
+                {
+                    Console.Error.WriteLine("No migrations to rollback.");
+                    return ExitCodes.Success;
+                }
+
+                var rolledBack = 0;
+                foreach (var migration in toRollback)
+                {
+                    Console.Error.Write($"Rolling back {migration.Id}_{migration.Name}...");
+                    var result = await MigrationRunner.RollbackAsync(migration, ledger);
+                    if (result.Success)
+                    {
+                        Console.Error.WriteLine(" done.");
+                        rolledBack++;
+                    }
+                    else
+                    {
+                        Console.Error.WriteLine($" FAILED: {result.ErrorMessage}");
+                        break;
+                    }
+                }
+
+                Console.Error.WriteLine($"{rolledBack}/{toRollback.Count} migration(s) rolled back.");
+
+                if (rolledBack == 0) return ExitCodes.Failure;
+                if (rolledBack < toRollback.Count) return ExitCodes.PartialFailure;
+                return ExitCodes.Success;
+            });
         });
 
         return command;
@@ -205,28 +224,32 @@ public static class MigrateCommands
         var command = new Command("create", "Scaffold a new migration file");
         command.Add(nameArgument);
 
-        command.SetAction(parseResult =>
+        command.SetAction((parseResult, ct) =>
         {
-            var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
-            var name = parseResult.GetValue(nameArgument);
-
-            var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
-            var filename = $"{timestamp}_{name}.yml";
-            var filePath = Path.Combine(migrationsDir, filename);
-
-            Directory.CreateDirectory(migrationsDir);
-
-            var scaffold = new MigrationDefinition
+            return CommandRunner.RunAsync(() =>
             {
-                Description = "",
-                Up = [new MigrationStep { Type = OperationTypes.SetTitleData, Key = "ExampleKey", Value = "ExampleValue" }],
-                Down = [new MigrationStep { Type = OperationTypes.DeleteTitleData, Key = "ExampleKey" }],
-            };
+                var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
+                var name = parseResult.GetValue(nameArgument);
 
-            var yaml = YamlSerializer.Serialize(scaffold);
-            File.WriteAllText(filePath, yaml);
+                var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+                var filename = $"{timestamp}_{name}.yml";
+                var filePath = Path.Combine(migrationsDir, filename);
 
-            Console.WriteLine($"Created: {filePath}");
+                Directory.CreateDirectory(migrationsDir);
+
+                var scaffold = new MigrationDefinition
+                {
+                    Description = "",
+                    Up = [new MigrationStep { Type = OperationTypes.SetTitleData, Key = "ExampleKey", Value = "ExampleValue" }],
+                    Down = [new MigrationStep { Type = OperationTypes.DeleteTitleData, Key = "ExampleKey" }],
+                };
+
+                var yaml = YamlSerializer.Serialize(scaffold);
+                File.WriteAllText(filePath, yaml);
+
+                Console.Error.WriteLine($"Created: {filePath}");
+                return Task.FromResult(ExitCodes.Success);
+            });
         });
 
         return command;
@@ -260,104 +283,99 @@ public static class MigrateCommands
         command.Add(includeDeletesOption);
         command.Add(allowRecreateOption);
 
-        command.SetAction(async parseResult =>
+        command.SetAction(async (parseResult, ct) =>
         {
-            var titleId = parseResult.GetValue(globalOptions.TitleId);
-            var secretKey = parseResult.GetValue(globalOptions.SecretKey);
-            var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
-            var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
-            var statisticName = parseResult.GetValue(statisticNameOption);
-            var includeDeletes = parseResult.GetValue(includeDeletesOption);
-            var allowRecreate = parseResult.GetValue(allowRecreateOption);
-
-            var localDefinitions = StatisticDefinitionStore.LoadAll(statisticsDir);
-
-            if (statisticName is not null)
-                localDefinitions = localDefinitions
-                    .Where(d => string.Equals(d.Name, statisticName, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-
-            var validationErrors = new List<string>();
-            foreach (var def in localDefinitions)
+            return await CommandRunner.RunAsync(async () =>
             {
-                var errors = StatisticDefinitionStore.Validate(def);
-                foreach (var error in errors)
-                    validationErrors.Add($"{def.Name}: {error}");
-            }
+                var titleId = parseResult.GetValue(globalOptions.TitleId);
+                var secretKey = parseResult.GetValue(globalOptions.SecretKey);
+                var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
+                var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
+                var statisticName = parseResult.GetValue(statisticNameOption);
+                var includeDeletes = parseResult.GetValue(includeDeletesOption);
+                var allowRecreate = parseResult.GetValue(allowRecreateOption);
 
-            if (validationErrors.Count > 0)
-            {
-                Console.Error.WriteLine("Local definition validation failed:");
-                foreach (var error in validationErrors)
-                    Console.Error.WriteLine($"  {error}");
-                return;
-            }
+                var localDefinitions = StatisticDefinitionStore.LoadAll(statisticsDir);
 
-            await PlayFabAuth.RequireEntityCredentialsAsync(titleId, secretKey);
+                if (statisticName is not null)
+                    localDefinitions = localDefinitions
+                        .Where(d => string.Equals(d.Name, statisticName, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
 
-            List<StatisticDefinitionFile> remoteDefinitions;
-            try
-            {
-                remoteDefinitions = await StatisticDefinitionStore.FetchAllFromPlayFabAsync();
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine(ex.Message);
-                return;
-            }
-
-            if (statisticName is not null)
-                remoteDefinitions = remoteDefinitions
-                    .Where(d => string.Equals(d.Name, statisticName, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-
-            var options = new ReconcileOptions(includeDeletes, allowRecreate);
-            var result = StatisticReconciler.Reconcile(localDefinitions, remoteDefinitions, options);
-
-            var table = new SpectreTable()
-                .Title("Statistic Reconciliation")
-                .Border(TableBorder.Rounded);
-            table.AddColumn("Statistic");
-            table.AddColumn("Status");
-            table.AddColumn("Details");
-
-            foreach (var action in result.Actions)
-            {
-                var (status, details) = action.Kind switch
+                var validationErrors = new List<string>();
+                foreach (var def in localDefinitions)
                 {
-                    ReconcileActionKind.Create => ("Create", "Local only — will create on PlayFab"),
-                    ReconcileActionKind.Delete => ("Delete", "PlayFab only — will delete from PlayFab"),
-                    ReconcileActionKind.Recreate => ("Recreate", "Column mismatch — will delete and recreate (destructive)"),
-                    ReconcileActionKind.Synced when action.Warning is not null => ("Warning", action.Warning),
-                    ReconcileActionKind.VersionConfigDrift => ("Warning", action.Warning ?? ""),
-                    _ => ("Synced", ""),
-                };
+                    var errors = StatisticDefinitionStore.Validate(def);
+                    foreach (var error in errors)
+                        validationErrors.Add($"{def.Name}: {error}");
+                }
 
-                table.AddRow(
-                    Markup.Escape(action.StatisticName),
-                    Markup.Escape(status),
-                    Markup.Escape(details));
-            }
+                if (validationErrors.Count > 0)
+                {
+                    Console.Error.WriteLine("Local definition validation failed:");
+                    foreach (var error in validationErrors)
+                        Console.Error.WriteLine($"  {error}");
+                    return ExitCodes.Failure;
+                }
 
-            AnsiConsole.Write(table);
+                await PlayFabAuth.RequireEntityCredentialsAsync(titleId, secretKey);
 
-            if (!result.HasChanges)
-            {
-                Console.WriteLine("No differences found.");
-                return;
-            }
+                var remoteDefinitions = await StatisticDefinitionStore.FetchAllFromPlayFabAsync();
 
-            var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
-            var filename = $"{timestamp}_plan_statistics.yml";
-            var filePath = Path.Combine(migrationsDir, filename);
+                if (statisticName is not null)
+                    remoteDefinitions = remoteDefinitions
+                        .Where(d => string.Equals(d.Name, statisticName, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
 
-            Directory.CreateDirectory(migrationsDir);
+                var options = new ReconcileOptions(includeDeletes, allowRecreate);
+                var result = StatisticReconciler.Reconcile(localDefinitions, remoteDefinitions, options);
 
-            var migration = MigrationGenerator.GenerateStatisticMigration(result, "Auto-generated from statistic definition reconciliation");
-            var yaml = YamlSerializer.Serialize(migration);
-            File.WriteAllText(filePath, yaml);
+                var table = new SpectreTable()
+                    .Title("Statistic Reconciliation")
+                    .Border(TableBorder.Rounded);
+                table.AddColumn("Statistic");
+                table.AddColumn("Status");
+                table.AddColumn("Details");
 
-            Console.WriteLine($"Generated migration: {filePath}");
+                foreach (var action in result.Actions)
+                {
+                    var (status, details) = action.Kind switch
+                    {
+                        ReconcileActionKind.Create => ("Create", "Local only — will create on PlayFab"),
+                        ReconcileActionKind.Delete => ("Delete", "PlayFab only — will delete from PlayFab"),
+                        ReconcileActionKind.Recreate => ("Recreate", "Column mismatch — will delete and recreate (destructive)"),
+                        ReconcileActionKind.Synced when action.Warning is not null => ("Warning", action.Warning),
+                        ReconcileActionKind.VersionConfigDrift => ("Warning", action.Warning ?? ""),
+                        _ => ("Synced", ""),
+                    };
+
+                    table.AddRow(
+                        Markup.Escape(action.StatisticName),
+                        Markup.Escape(status),
+                        Markup.Escape(details));
+                }
+
+                AnsiConsole.Write(table);
+
+                if (!result.HasChanges)
+                {
+                    Console.Error.WriteLine("No differences found.");
+                    return ExitCodes.Success;
+                }
+
+                var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+                var filename = $"{timestamp}_plan_statistics.yml";
+                var filePath = Path.Combine(migrationsDir, filename);
+
+                Directory.CreateDirectory(migrationsDir);
+
+                var migration = MigrationGenerator.GenerateStatisticMigration(result, "Auto-generated from statistic definition reconciliation");
+                var yaml = YamlSerializer.Serialize(migration);
+                File.WriteAllText(filePath, yaml);
+
+                Console.Error.WriteLine($"Generated migration: {filePath}");
+                return ExitCodes.Success;
+            });
         });
 
         return command;
@@ -383,104 +401,99 @@ public static class MigrateCommands
         command.Add(includeDeletesOption);
         command.Add(allowRecreateOption);
 
-        command.SetAction(async parseResult =>
+        command.SetAction(async (parseResult, ct) =>
         {
-            var titleId = parseResult.GetValue(globalOptions.TitleId);
-            var secretKey = parseResult.GetValue(globalOptions.SecretKey);
-            var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
-            var leaderboardsDir = parseResult.GetValue(globalOptions.LeaderboardsDir)!;
-            var leaderboardName = parseResult.GetValue(leaderboardNameOption);
-            var includeDeletes = parseResult.GetValue(includeDeletesOption);
-            var allowRecreate = parseResult.GetValue(allowRecreateOption);
-
-            var localDefinitions = LeaderboardDefinitionStore.LoadAll(leaderboardsDir);
-
-            if (leaderboardName is not null)
-                localDefinitions = localDefinitions
-                    .Where(d => string.Equals(d.Name, leaderboardName, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-
-            var validationErrors = new List<string>();
-            foreach (var def in localDefinitions)
+            return await CommandRunner.RunAsync(async () =>
             {
-                var errors = LeaderboardDefinitionStore.Validate(def);
-                foreach (var error in errors)
-                    validationErrors.Add($"{def.Name}: {error}");
-            }
+                var titleId = parseResult.GetValue(globalOptions.TitleId);
+                var secretKey = parseResult.GetValue(globalOptions.SecretKey);
+                var migrationsDir = parseResult.GetValue(globalOptions.MigrationsDir)!;
+                var leaderboardsDir = parseResult.GetValue(globalOptions.LeaderboardsDir)!;
+                var leaderboardName = parseResult.GetValue(leaderboardNameOption);
+                var includeDeletes = parseResult.GetValue(includeDeletesOption);
+                var allowRecreate = parseResult.GetValue(allowRecreateOption);
 
-            if (validationErrors.Count > 0)
-            {
-                Console.Error.WriteLine("Local definition validation failed:");
-                foreach (var error in validationErrors)
-                    Console.Error.WriteLine($"  {error}");
-                return;
-            }
+                var localDefinitions = LeaderboardDefinitionStore.LoadAll(leaderboardsDir);
 
-            await PlayFabAuth.RequireEntityCredentialsAsync(titleId, secretKey);
+                if (leaderboardName is not null)
+                    localDefinitions = localDefinitions
+                        .Where(d => string.Equals(d.Name, leaderboardName, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
 
-            List<LeaderboardDefinitionFile> remoteDefinitions;
-            try
-            {
-                remoteDefinitions = await LeaderboardDefinitionStore.FetchAllFromPlayFabAsync();
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine(ex.Message);
-                return;
-            }
-
-            if (leaderboardName is not null)
-                remoteDefinitions = remoteDefinitions
-                    .Where(d => string.Equals(d.Name, leaderboardName, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-
-            var options = new ReconcileOptions(includeDeletes, allowRecreate);
-            var result = LeaderboardReconciler.Reconcile(localDefinitions, remoteDefinitions, options);
-
-            var table = new SpectreTable()
-                .Title("Leaderboard Reconciliation")
-                .Border(TableBorder.Rounded);
-            table.AddColumn("Leaderboard");
-            table.AddColumn("Status");
-            table.AddColumn("Details");
-
-            foreach (var action in result.Actions)
-            {
-                var (status, details) = action.Kind switch
+                var validationErrors = new List<string>();
+                foreach (var def in localDefinitions)
                 {
-                    ReconcileActionKind.Create => ("Create", "Local only — will create on PlayFab"),
-                    ReconcileActionKind.Delete => ("Delete", "PlayFab only — will delete from PlayFab"),
-                    ReconcileActionKind.Recreate => ("Recreate", "Column mismatch — will delete and recreate (destructive)"),
-                    ReconcileActionKind.Synced when action.Warning is not null => ("Warning", action.Warning),
-                    ReconcileActionKind.VersionConfigDrift => ("Warning", action.Warning ?? ""),
-                    _ => ("Synced", ""),
-                };
+                    var errors = LeaderboardDefinitionStore.Validate(def);
+                    foreach (var error in errors)
+                        validationErrors.Add($"{def.Name}: {error}");
+                }
 
-                table.AddRow(
-                    Markup.Escape(action.LeaderboardName),
-                    Markup.Escape(status),
-                    Markup.Escape(details));
-            }
+                if (validationErrors.Count > 0)
+                {
+                    Console.Error.WriteLine("Local definition validation failed:");
+                    foreach (var error in validationErrors)
+                        Console.Error.WriteLine($"  {error}");
+                    return ExitCodes.Failure;
+                }
 
-            AnsiConsole.Write(table);
+                await PlayFabAuth.RequireEntityCredentialsAsync(titleId, secretKey);
 
-            if (!result.HasChanges)
-            {
-                Console.WriteLine("No differences found.");
-                return;
-            }
+                var remoteDefinitions = await LeaderboardDefinitionStore.FetchAllFromPlayFabAsync();
 
-            var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
-            var filename = $"{timestamp}_plan_leaderboards.yml";
-            var filePath = Path.Combine(migrationsDir, filename);
+                if (leaderboardName is not null)
+                    remoteDefinitions = remoteDefinitions
+                        .Where(d => string.Equals(d.Name, leaderboardName, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
 
-            Directory.CreateDirectory(migrationsDir);
+                var options = new ReconcileOptions(includeDeletes, allowRecreate);
+                var result = LeaderboardReconciler.Reconcile(localDefinitions, remoteDefinitions, options);
 
-            var migration = MigrationGenerator.GenerateLeaderboardMigration(result, "Auto-generated from leaderboard definition reconciliation");
-            var yaml = YamlSerializer.Serialize(migration);
-            File.WriteAllText(filePath, yaml);
+                var table = new SpectreTable()
+                    .Title("Leaderboard Reconciliation")
+                    .Border(TableBorder.Rounded);
+                table.AddColumn("Leaderboard");
+                table.AddColumn("Status");
+                table.AddColumn("Details");
 
-            Console.WriteLine($"Generated migration: {filePath}");
+                foreach (var action in result.Actions)
+                {
+                    var (status, details) = action.Kind switch
+                    {
+                        ReconcileActionKind.Create => ("Create", "Local only — will create on PlayFab"),
+                        ReconcileActionKind.Delete => ("Delete", "PlayFab only — will delete from PlayFab"),
+                        ReconcileActionKind.Recreate => ("Recreate", "Column mismatch — will delete and recreate (destructive)"),
+                        ReconcileActionKind.Synced when action.Warning is not null => ("Warning", action.Warning),
+                        ReconcileActionKind.VersionConfigDrift => ("Warning", action.Warning ?? ""),
+                        _ => ("Synced", ""),
+                    };
+
+                    table.AddRow(
+                        Markup.Escape(action.LeaderboardName),
+                        Markup.Escape(status),
+                        Markup.Escape(details));
+                }
+
+                AnsiConsole.Write(table);
+
+                if (!result.HasChanges)
+                {
+                    Console.Error.WriteLine("No differences found.");
+                    return ExitCodes.Success;
+                }
+
+                var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+                var filename = $"{timestamp}_plan_leaderboards.yml";
+                var filePath = Path.Combine(migrationsDir, filename);
+
+                Directory.CreateDirectory(migrationsDir);
+
+                var migration = MigrationGenerator.GenerateLeaderboardMigration(result, "Auto-generated from leaderboard definition reconciliation");
+                var yaml = YamlSerializer.Serialize(migration);
+                File.WriteAllText(filePath, yaml);
+
+                Console.Error.WriteLine($"Generated migration: {filePath}");
+                return ExitCodes.Success;
+            });
         });
 
         return command;

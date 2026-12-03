@@ -40,25 +40,29 @@ public static class CodegenCommands
         var command = new Command("statistics", "Generate C# classes from statistic definition files");
         command.Add(nameOption);
 
-        command.SetAction(parseResult =>
+        command.SetAction((parseResult, ct) =>
         {
-            var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
-            var outputDir = parseResult.GetValue(outputDirOption)!;
-            var @namespace = parseResult.GetValue(namespaceOption)!;
-            var name = parseResult.GetValue(nameOption);
-
-            var statistics = LoadAndValidateStatistics(statisticsDir, name);
-            if (statistics is null)
-                return;
-
-            if (statistics.Count == 0)
+            return CommandRunner.RunAsync(() =>
             {
-                Console.WriteLine("No statistic definitions to generate.");
-                return;
-            }
+                var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
+                var outputDir = parseResult.GetValue(outputDirOption)!;
+                var @namespace = parseResult.GetValue(namespaceOption)!;
+                var name = parseResult.GetValue(nameOption);
 
-            var count = WriteStatisticClasses(statistics, outputDir, @namespace);
-            Console.WriteLine($"{count} statistic class(es) generated to '{Path.Combine(outputDir, "Statistics")}/'.");
+                var statistics = LoadAndValidateStatistics(statisticsDir, name);
+                if (statistics is null)
+                    return Task.FromResult(ExitCodes.Failure);
+
+                if (statistics.Count == 0)
+                {
+                    Console.Error.WriteLine("No statistic definitions to generate.");
+                    return Task.FromResult(ExitCodes.Success);
+                }
+
+                var count = WriteStatisticClasses(statistics, outputDir, @namespace);
+                Console.Error.WriteLine($"{count} statistic class(es) generated to '{Path.Combine(outputDir, "Statistics")}/'.");
+                return Task.FromResult(ExitCodes.Success);
+            });
         });
 
         return command;
@@ -75,30 +79,34 @@ public static class CodegenCommands
         var command = new Command("leaderboards", "Generate C# classes from leaderboard definition files");
         command.Add(nameOption);
 
-        command.SetAction(parseResult =>
+        command.SetAction((parseResult, ct) =>
         {
-            var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
-            var leaderboardsDir = parseResult.GetValue(globalOptions.LeaderboardsDir)!;
-            var outputDir = parseResult.GetValue(outputDirOption)!;
-            var @namespace = parseResult.GetValue(namespaceOption)!;
-            var name = parseResult.GetValue(nameOption);
-
-            var statistics = LoadAndValidateStatistics(statisticsDir, nameFilter: null);
-            if (statistics is null)
-                return;
-
-            var leaderboards = LoadAndValidateLeaderboards(leaderboardsDir, name);
-            if (leaderboards is null)
-                return;
-
-            if (leaderboards.Count == 0)
+            return CommandRunner.RunAsync(() =>
             {
-                Console.WriteLine("No leaderboard definitions to generate.");
-                return;
-            }
+                var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
+                var leaderboardsDir = parseResult.GetValue(globalOptions.LeaderboardsDir)!;
+                var outputDir = parseResult.GetValue(outputDirOption)!;
+                var @namespace = parseResult.GetValue(namespaceOption)!;
+                var name = parseResult.GetValue(nameOption);
 
-            var count = WriteLeaderboardClasses(leaderboards, statistics, outputDir, @namespace);
-            Console.WriteLine($"{count} leaderboard class(es) generated to '{Path.Combine(outputDir, "Leaderboards")}/'.");
+                var statistics = LoadAndValidateStatistics(statisticsDir, nameFilter: null);
+                if (statistics is null)
+                    return Task.FromResult(ExitCodes.Failure);
+
+                var leaderboards = LoadAndValidateLeaderboards(leaderboardsDir, name);
+                if (leaderboards is null)
+                    return Task.FromResult(ExitCodes.Failure);
+
+                if (leaderboards.Count == 0)
+                {
+                    Console.Error.WriteLine("No leaderboard definitions to generate.");
+                    return Task.FromResult(ExitCodes.Success);
+                }
+
+                var count = WriteLeaderboardClasses(leaderboards, statistics, outputDir, @namespace);
+                Console.Error.WriteLine($"{count} leaderboard class(es) generated to '{Path.Combine(outputDir, "Leaderboards")}/'.");
+                return Task.FromResult(ExitCodes.Success);
+            });
         });
 
         return command;
@@ -109,25 +117,29 @@ public static class CodegenCommands
     {
         var command = new Command("all", "Generate C# classes from both statistic and leaderboard definition files");
 
-        command.SetAction(parseResult =>
+        command.SetAction((parseResult, ct) =>
         {
-            var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
-            var leaderboardsDir = parseResult.GetValue(globalOptions.LeaderboardsDir)!;
-            var outputDir = parseResult.GetValue(outputDirOption)!;
-            var @namespace = parseResult.GetValue(namespaceOption)!;
+            return CommandRunner.RunAsync(() =>
+            {
+                var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
+                var leaderboardsDir = parseResult.GetValue(globalOptions.LeaderboardsDir)!;
+                var outputDir = parseResult.GetValue(outputDirOption)!;
+                var @namespace = parseResult.GetValue(namespaceOption)!;
 
-            var statistics = LoadAndValidateStatistics(statisticsDir, nameFilter: null);
-            if (statistics is null)
-                return;
+                var statistics = LoadAndValidateStatistics(statisticsDir, nameFilter: null);
+                if (statistics is null)
+                    return Task.FromResult(ExitCodes.Failure);
 
-            var leaderboards = LoadAndValidateLeaderboards(leaderboardsDir, nameFilter: null);
-            if (leaderboards is null)
-                return;
+                var leaderboards = LoadAndValidateLeaderboards(leaderboardsDir, nameFilter: null);
+                if (leaderboards is null)
+                    return Task.FromResult(ExitCodes.Failure);
 
-            var statisticCount = WriteStatisticClasses(statistics, outputDir, @namespace);
-            var leaderboardCount = WriteLeaderboardClasses(leaderboards, statistics, outputDir, @namespace);
+                var statisticCount = WriteStatisticClasses(statistics, outputDir, @namespace);
+                var leaderboardCount = WriteLeaderboardClasses(leaderboards, statistics, outputDir, @namespace);
 
-            Console.WriteLine($"{statisticCount} statistic class(es) and {leaderboardCount} leaderboard class(es) generated to '{outputDir}/'.");
+                Console.Error.WriteLine($"{statisticCount} statistic class(es) and {leaderboardCount} leaderboard class(es) generated to '{outputDir}/'.");
+                return Task.FromResult(ExitCodes.Success);
+            });
         });
 
         return command;
@@ -196,7 +208,7 @@ public static class CodegenCommands
             var source = CodeGenerator.Render(spec, @namespace);
             var filePath = Path.Combine(dir, $"{CodeGenerator.SanitizeIdentifier(statistic.Name)}.cs");
             File.WriteAllText(filePath, source);
-            Console.WriteLine($"  Wrote {filePath}");
+            Console.Error.WriteLine($"  Wrote {filePath}");
         }
 
         return statistics.Count;
@@ -214,7 +226,7 @@ public static class CodegenCommands
             var source = CodeGenerator.Render(spec, @namespace);
             var filePath = Path.Combine(dir, $"{CodeGenerator.SanitizeIdentifier(leaderboard.Name)}.cs");
             File.WriteAllText(filePath, source);
-            Console.WriteLine($"  Wrote {filePath}");
+            Console.Error.WriteLine($"  Wrote {filePath}");
         }
 
         return leaderboards.Count;
