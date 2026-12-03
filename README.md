@@ -1,4 +1,46 @@
-# PlayFab CLI — Command Tree
+# PlayFab CLI
+
+A migration-based CLI tool for configuring PlayFab titles — like EF Core migrations, but for PlayFab. Define your title's statistics, leaderboards, and title data as code, then apply changes reproducibly across environments.
+
+Packaged as a `dotnet tool` via NuGet.
+
+## Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- A PlayFab title with a Developer Secret Key (find it in Game Manager → Settings → Secret Keys)
+
+## Installation
+
+```bash
+# Global install
+dotnet tool install --global PlayFab.Cli
+
+# Or as a local tool
+dotnet new tool-manifest
+dotnet tool install PlayFab.Cli
+```
+
+## Quick Start
+
+```bash
+# 1. Save your credentials
+playfab config set --title-id ABCD1 --secret-key YOUR_SECRET_KEY_HERE
+
+# 2. Scaffold a migration
+playfab migrate create add_game_version
+
+# 3. Edit the generated file (migrations/20261203120000_add_game_version.yml)
+#    to add your steps, then apply it
+playfab migrate up
+
+# 4. Check what's applied
+playfab migrate status
+
+# 5. Roll back if needed
+playfab migrate down
+```
+
+## Command Reference
 
 ```
 playfab
@@ -86,3 +128,42 @@ playfab
     │   └── --name <string>          Generate only this leaderboard by name
     └── all                          Generate C# classes from both statistic and leaderboard definition files
 ```
+
+### Detailed Documentation
+
+| Command Group | Description | Docs |
+|---------------|-------------|------|
+| `config` | Credentials and configuration management | [docs/commands/config.md](docs/commands/config.md) |
+| `migrate` | Migration lifecycle (status, up, down, create, plan) | [docs/commands/migrate.md](docs/commands/migrate.md) |
+| `players` | Synthetic test player accounts | [docs/commands/players.md](docs/commands/players.md) |
+| `stats` | Statistic seeding, readback, and definitions | [docs/commands/stats.md](docs/commands/stats.md) |
+| `leaderboard` | Leaderboard rankings and definitions | [docs/commands/leaderboard.md](docs/commands/leaderboard.md) |
+| `codegen` | C# code generation from definition files | [docs/commands/codegen.md](docs/commands/codegen.md) |
+
+## Configuration
+
+Credentials and directory paths are resolved in this order (first wins):
+
+1. **CLI flags** — `--title-id`, `--secret-key`, `--migrations-dir`, etc.
+2. **Environment variables** — `PLAYFAB_TITLE_ID`, `PLAYFAB_SECRET_KEY`
+3. **Config file** — `~/.playfab/config.json` (written by `playfab config set`)
+
+Use `playfab config show` to see the resolved values and where each comes from.
+
+## Further Reading
+
+- [Migration File Format](docs/migration-format.md) — YAML structure, all step types, validation rules
+- [Definition Files](docs/definition-files.md) — desired-state `statistics/*.yml` and `leaderboards/*.yml` format
+- [ADR-0001: Partial Migration Failure Handling](docs/adr/0001-partial-migration-failure-handling.md)
+- [ADR-0002: Synthetic Player Accounts](docs/adr/0002-synthetic-player-accounts.md)
+
+## Development
+
+```bash
+dotnet build                                             # Build entire solution
+dotnet test                                              # Run all tests
+dotnet run --project src/PlayFab.Cli -- --help           # Run CLI locally
+dotnet pack src/PlayFab.Cli/PlayFab.Cli.csproj -o artifacts  # Package as dotnet tool
+```
+
+Requires .NET 10 SDK. Main branch is `master` (squash-merge only).
