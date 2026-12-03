@@ -147,9 +147,15 @@ public static class LeaderboardCommands
             Arity = ArgumentArity.OneOrMore,
         };
 
+        var forceOption = new Option<bool>("--force")
+        {
+            Description = "Proceed even when clearing linked statistics would affect other leaderboards",
+        };
+
         var command = new Command("clear", "Remove specific player entries from a leaderboard (clears linked statistics automatically)");
         command.Add(nameOption);
         command.Add(playerIdOption);
+        command.Add(forceOption);
 
         command.SetAction(async (parseResult, ct) =>
         {
@@ -159,6 +165,7 @@ public static class LeaderboardCommands
                 var secretKey = parseResult.GetValue(globalOptions.SecretKey);
                 var name = parseResult.GetRequiredValue(nameOption);
                 var playerIds = parseResult.GetRequiredValue(playerIdOption);
+                var force = parseResult.GetValue(forceOption);
                 var output = parseResult.GetValue(globalOptions.Output);
 
                 await PlayFabAuth.RequireEntityCredentialsAsync(titleId, secretKey);
@@ -166,7 +173,21 @@ public static class LeaderboardCommands
                 var info = await LeaderboardClearService.GetLeaderboardInfoAsync(name);
 
                 if (info.LinkedStatisticNames.Count > 0)
+                {
+                    var linkedLeaderboards = await LeaderboardClearService.GetLinkedLeaderboardsByStatisticAsync(info.LinkedStatisticNames);
+                    var impact = ClearImpactAnalyzer.Analyze(name, linkedLeaderboards);
+
+                    if (impact.HasCollateral && !force)
+                    {
+                        Console.Error.WriteLine(impact.FormatWarning(name));
+                        return ExitCodes.Failure;
+                    }
+
+                    if (impact.HasCollateral)
+                        Console.Error.WriteLine($"WARNING: --force specified; clearing will also affect other leaderboards.");
+
                     Console.Error.WriteLine($"Leaderboard '{name}' has linked statistics: {string.Join(", ", info.LinkedStatisticNames)}. Player statistics will be cleared to remove leaderboard entries.");
+                }
 
                 var results = new List<(string PlayerId, bool Success, string? Error)>();
                 for (var i = 0; i < playerIds.Length; i++)

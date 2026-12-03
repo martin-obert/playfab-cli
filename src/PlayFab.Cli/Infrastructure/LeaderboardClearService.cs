@@ -25,6 +25,24 @@ public static class LeaderboardClearService
         return new LeaderboardLinkInfo(entityType, linkedStats);
     }
 
+    public static async Task<Dictionary<string, List<string>>> GetLinkedLeaderboardsByStatisticAsync(List<string> statisticNames)
+    {
+        var result = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var statName in statisticNames)
+        {
+            var defResult = await PlayFabRetry.ExecuteWithThrottleRetryAsync(() =>
+                PlayFabProgressionAPI.GetStatisticDefinitionAsync(new GetStatisticDefinitionRequest { Name = statName }));
+
+            if (defResult.Error is not null)
+                throw PlayFabCallException.FromError(defResult.Error, "GetStatisticDefinition", statName);
+
+            result[statName] = (defResult.Result.LinkedLeaderboardNames ?? []).ToList();
+        }
+
+        return result;
+    }
+
     public static async Task ClearPlayerAsync(string leaderboardName, string playerEntityId, string entityType, List<string> linkedStatisticNames)
     {
         if (linkedStatisticNames.Count > 0)

@@ -1,6 +1,16 @@
 # playfab leaderboard
 
-Read leaderboard rankings and definitions, pull definition files, and manage the leaderboard lifecycle on a PlayFab title.
+Manage leaderboard rankings, definitions and entries on a PlayFab title.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success |
+| 1 | Failure (API error, auth error, collateral guard blocked) |
+| 3 | Partial failure (batch command succeeded for some items, failed for others) |
+
+All status and progress text goes to stderr. stdout carries only JSON or table output, so `playfab leaderboard ... | jq .` works.
 
 ## Commands
 
@@ -48,9 +58,9 @@ playfab leaderboard get --name TopScores --version 2
 
 ### `playfab leaderboard clear`
 
-Remove specific player entries from a leaderboard. Accepts any player entity ID (not restricted to synthetic players).
+Remove specific player entries from a leaderboard. For **linked leaderboards** (columns linked to statistics), the command auto-detects the linked statistics and clears the player's statistics via the `DeleteStatistics` API — PlayFab automatically removes the corresponding leaderboard entries. For **non-linked leaderboards**, it calls `DeleteLeaderboardEntries` directly.
 
-For **linked leaderboards** (columns linked to statistics), the command auto-detects the linked statistics and clears the player's statistics via the `DeleteStatistics` API — PlayFab automatically removes the corresponding leaderboard entries. For **non-linked leaderboards**, it calls `DeleteLeaderboardEntries` directly.
+**Collateral guard:** When a linked statistic is also linked to *other* leaderboards, the command refuses without `--force` and names the affected leaderboards. This prevents accidentally removing a player from leaderboards you didn't intend to touch.
 
 This command does **not** reset or delete the leaderboard or statistic definitions — it only removes the specified player's entries.
 
@@ -58,35 +68,13 @@ This command does **not** reset or delete the leaderboard or statistic definitio
 
 | Option | Type | Description |
 |--------|------|-------------|
-| `--name` | string | *(required)* Name of the leaderboard to clear entries from |
+| `--name` | string | *(required)* Name of the leaderboard |
 | `--player-id` | string[] | *(required, repeatable)* Player entity ID(s) to remove |
+| `--force` | flag | Proceed even when clearing would affect other leaderboards |
+
+**Exit codes:** 0 if all players cleared, 1 if none cleared (or collateral guard blocked), 3 if some but not all cleared.
 
 **Examples:**
-
-```bash
-# Clear a single player from a leaderboard
-playfab leaderboard clear --name TopScores --player-id A1B2C3D4E5F6G7H8
-
-# Clear multiple players
-playfab leaderboard clear --name TopScores --player-id A1B2C3 --player-id D4E5F6
-
-# With table output
-playfab leaderboard clear --name TopScores --player-id A1B2C3 -o Table
-```
-
-Example output (linked leaderboard):
-
-```
-Leaderboard 'TopScores' has linked statistics: PlayerScore. Player statistics will be cleared to remove leaderboard entries.
-┌──────────────────┬─────────┐
-│ Player Entity ID │ Status  │
-├──────────────────┼─────────┤
-│ A1B2C3D4E5F6G7H8 │ cleared │
-└──────────────────┴─────────┘
-1/1 player(s) cleared from leaderboard 'TopScores'.
-```
-
----
 
 ### `playfab leaderboard definition show`
 
@@ -159,6 +147,8 @@ This writes files to `leaderboards/` (or the configured `--leaderboards-dir`). S
 Delete **every** leaderboard definition on the title. Irreversible.
 
 Automatically unlinks from any statistics before deleting. Continues past individual failures and reports a final count. Order-independent with `stats nuke` — either can run first.
+
+**Exit codes:** 0 if all deleted, 1 if none deleted, 3 if some but not all deleted.
 
 > **Warning:** This deletes all leaderboards on the title, not just ones created by this tool. All ranking data is lost permanently.
 
