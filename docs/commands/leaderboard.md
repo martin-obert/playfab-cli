@@ -46,6 +46,48 @@ playfab leaderboard get --name TopScores --version 2
 
 ---
 
+### `playfab leaderboard clear`
+
+Remove specific player entries from a leaderboard. Accepts any player entity ID (not restricted to synthetic players).
+
+For **linked leaderboards** (columns linked to statistics), the command auto-detects the linked statistics and clears the player's statistics via the `DeleteStatistics` API — PlayFab automatically removes the corresponding leaderboard entries. For **non-linked leaderboards**, it calls `DeleteLeaderboardEntries` directly.
+
+This command does **not** reset or delete the leaderboard or statistic definitions — it only removes the specified player's entries.
+
+**Options:**
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `--name` | string | *(required)* Name of the leaderboard to clear entries from |
+| `--player-id` | string[] | *(required, repeatable)* Player entity ID(s) to remove |
+
+**Examples:**
+
+```bash
+# Clear a single player from a leaderboard
+playfab leaderboard clear --name TopScores --player-id A1B2C3D4E5F6G7H8
+
+# Clear multiple players
+playfab leaderboard clear --name TopScores --player-id A1B2C3 --player-id D4E5F6
+
+# With table output
+playfab leaderboard clear --name TopScores --player-id A1B2C3 -o Table
+```
+
+Example output (linked leaderboard):
+
+```
+Leaderboard 'TopScores' has linked statistics: PlayerScore. Player statistics will be cleared to remove leaderboard entries.
+┌──────────────────┬─────────┐
+│ Player Entity ID │ Status  │
+├──────────────────┼─────────┤
+│ A1B2C3D4E5F6G7H8 │ cleared │
+└──────────────────┴─────────┘
+1/1 player(s) cleared from leaderboard 'TopScores'.
+```
+
+---
+
 ### `playfab leaderboard definition show`
 
 Display a leaderboard's definition from PlayFab: entity type, version, size limit, reset interval, columns, sort directions, and linked statistics.
