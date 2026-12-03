@@ -86,14 +86,14 @@ public class LeaderboardCommandParsingTests
     [Fact]
     public void LeaderboardDefinition_ParsesWithRequiredOption()
     {
-        var result = _rootCommand.Parse("leaderboard definition --name TopScores");
+        var result = _rootCommand.Parse("leaderboard definition show --name TopScores");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void LeaderboardDefinition_MissingName_ReturnsParseError()
     {
-        var result = _rootCommand.Parse("leaderboard definition");
+        var result = _rootCommand.Parse("leaderboard definition show");
         Assert.NotEmpty(result.Errors);
     }
 
@@ -111,28 +111,28 @@ public class LeaderboardCommandParsingTests
     [Fact]
     public void LeaderboardPull_ParsesWithNameOption()
     {
-        var result = _rootCommand.Parse("leaderboard pull --name TopScores");
+        var result = _rootCommand.Parse("leaderboard definition pull --name TopScores");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void LeaderboardPull_ParsesWithAllOption()
     {
-        var result = _rootCommand.Parse("leaderboard pull --all");
+        var result = _rootCommand.Parse("leaderboard definition pull --all");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void LeaderboardPull_ParsesLeaderboardsDirOption()
     {
-        var result = _rootCommand.Parse("--leaderboards-dir custom/path leaderboard pull --all");
+        var result = _rootCommand.Parse("--leaderboards-dir custom/path leaderboard definition pull --all");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void LeaderboardPull_GlobalOptionsPropagated()
     {
-        var result = _rootCommand.Parse("--title-id GLOBAL leaderboard pull --all");
+        var result = _rootCommand.Parse("--title-id GLOBAL leaderboard definition pull --all");
 
         Assert.Empty(result.Errors);
         Assert.Equal("GLOBAL", result.GetValue(_globalOptions.TitleId));

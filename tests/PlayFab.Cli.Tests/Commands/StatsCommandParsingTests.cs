@@ -128,14 +128,14 @@ public class StatsCommandParsingTests
     [Fact]
     public void StatsDefinition_ParsesWithRequiredOption()
     {
-        var result = _rootCommand.Parse("stats definition --statistic PlayerScore");
+        var result = _rootCommand.Parse("stats definition show --statistic PlayerScore");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void StatsDefinition_MissingStatistic_ReturnsParseError()
     {
-        var result = _rootCommand.Parse("stats definition");
+        var result = _rootCommand.Parse("stats definition show");
         Assert.NotEmpty(result.Errors);
     }
 
@@ -151,35 +151,35 @@ public class StatsCommandParsingTests
     [Fact]
     public void StatsPull_ParsesStatisticOption()
     {
-        var result = _rootCommand.Parse("stats pull --statistic PlayerScore");
+        var result = _rootCommand.Parse("stats definition pull --statistic PlayerScore");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void StatsPull_ParsesAllOption()
     {
-        var result = _rootCommand.Parse("stats pull --all");
+        var result = _rootCommand.Parse("stats definition pull --all");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void StatsPull_ParsesStatisticsDirOption()
     {
-        var result = _rootCommand.Parse("--statistics-dir custom/path stats pull --all");
+        var result = _rootCommand.Parse("--statistics-dir custom/path stats definition pull --all");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void StatsPull_ParsesWithoutAnyOption()
     {
-        var result = _rootCommand.Parse("stats pull");
+        var result = _rootCommand.Parse("stats definition pull");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void StatsPull_StatisticsDirPropagatesFromRoot()
     {
-        var result = _rootCommand.Parse("--statistics-dir custom/path stats pull --all");
+        var result = _rootCommand.Parse("--statistics-dir custom/path stats definition pull --all");
         Assert.Empty(result.Errors);
     }
 

@@ -16,10 +16,17 @@ public static class StatsCommands
         var group = new Command("stats", "Seed and read back statistic values for synthetic test players");
         group.Add(CreateSeedCommand(globalOptions));
         group.Add(CreateGetCommand(globalOptions));
-        group.Add(CreateDefinitionCommand(globalOptions));
-        group.Add(CreatePullCommand(globalOptions));
+        group.Add(CreateDefinitionGroup(globalOptions));
         group.Add(CreateNukeCommand(globalOptions));
         return group;
+    }
+
+    private static Command CreateDefinitionGroup(GlobalOptions globalOptions)
+    {
+        var definitionGroup = new Command("definition", "Inspect and pull statistic definitions");
+        definitionGroup.Add(CreateDefinitionShowCommand(globalOptions));
+        definitionGroup.Add(CreateDefinitionPullCommand(globalOptions));
+        return definitionGroup;
     }
 
     private static Command CreateSeedCommand(GlobalOptions globalOptions)
@@ -302,7 +309,7 @@ public static class StatsCommands
         return command;
     }
 
-    private static Command CreateDefinitionCommand(GlobalOptions globalOptions)
+    private static Command CreateDefinitionShowCommand(GlobalOptions globalOptions)
     {
         var statisticOption = new Option<string>("--statistic")
         {
@@ -310,7 +317,7 @@ public static class StatsCommands
             Required = true,
         };
 
-        var command = new Command("definition", "Display a statistic's definition (columns, aggregation methods, versioning) straight from PlayFab");
+        var command = new Command("show", "Display a statistic's definition (columns, aggregation methods, versioning) straight from PlayFab");
         command.Add(statisticOption);
 
         command.SetAction(async parseResult =>
@@ -381,7 +388,7 @@ public static class StatsCommands
         return command;
     }
 
-    private static Command CreatePullCommand(GlobalOptions globalOptions)
+    private static Command CreateDefinitionPullCommand(GlobalOptions globalOptions)
     {
         var statisticOption = new Option<string?>("--statistic")
         {

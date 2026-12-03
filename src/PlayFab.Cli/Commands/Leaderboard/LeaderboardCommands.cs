@@ -15,10 +15,17 @@ public static class LeaderboardCommands
     {
         var group = new Command("leaderboard", "Read back leaderboard rankings and definitions");
         group.Add(CreateGetCommand(globalOptions));
-        group.Add(CreateDefinitionCommand(globalOptions));
-        group.Add(CreatePullCommand(globalOptions));
+        group.Add(CreateDefinitionGroup(globalOptions));
         group.Add(CreateNukeCommand(globalOptions));
         return group;
+    }
+
+    private static Command CreateDefinitionGroup(GlobalOptions globalOptions)
+    {
+        var definitionGroup = new Command("definition", "Inspect and pull leaderboard definitions");
+        definitionGroup.Add(CreateDefinitionShowCommand(globalOptions));
+        definitionGroup.Add(CreateDefinitionPullCommand(globalOptions));
+        return definitionGroup;
     }
 
     private static Command CreateGetCommand(GlobalOptions globalOptions)
@@ -122,7 +129,7 @@ public static class LeaderboardCommands
         return command;
     }
 
-    private static Command CreateDefinitionCommand(GlobalOptions globalOptions)
+    private static Command CreateDefinitionShowCommand(GlobalOptions globalOptions)
     {
         var nameOption = new Option<string>("--name")
         {
@@ -130,7 +137,7 @@ public static class LeaderboardCommands
             Required = true,
         };
 
-        var command = new Command("definition", "Display a leaderboard's definition (columns, sort/link config, versioning) straight from PlayFab");
+        var command = new Command("show", "Display a leaderboard's definition (columns, sort/link config, versioning) straight from PlayFab");
         command.Add(nameOption);
 
         command.SetAction(async parseResult =>
@@ -209,7 +216,7 @@ public static class LeaderboardCommands
         return command;
     }
 
-    private static Command CreatePullCommand(GlobalOptions globalOptions)
+    private static Command CreateDefinitionPullCommand(GlobalOptions globalOptions)
     {
         var nameOption = new Option<string?>("--name")
         {
