@@ -19,13 +19,32 @@ public class MigrateCommandParsingTests
             DefaultValueFactory = _ => OutputFormat.Json,
             Recursive = true,
         };
+        var migrationsDirOption = new Option<string>("--migrations-dir")
+        {
+            DefaultValueFactory = _ => "migrations",
+            Recursive = true,
+        };
+        var statisticsDirOption = new Option<string>("--statistics-dir")
+        {
+            DefaultValueFactory = _ => "statistics",
+            Recursive = true,
+        };
+        var leaderboardsDirOption = new Option<string>("--leaderboards-dir")
+        {
+            DefaultValueFactory = _ => "leaderboards",
+            Recursive = true,
+        };
 
-        _globalOptions = new GlobalOptions(titleIdOption, secretKeyOption, outputOption);
+        _globalOptions = new GlobalOptions(titleIdOption, secretKeyOption, outputOption,
+            migrationsDirOption, statisticsDirOption, leaderboardsDirOption);
 
         _rootCommand = new RootCommand("test");
         _rootCommand.Add(titleIdOption);
         _rootCommand.Add(secretKeyOption);
         _rootCommand.Add(outputOption);
+        _rootCommand.Add(migrationsDirOption);
+        _rootCommand.Add(statisticsDirOption);
+        _rootCommand.Add(leaderboardsDirOption);
         _rootCommand.Add(MigrateCommands.CreateGroup(_globalOptions));
     }
 
@@ -83,7 +102,7 @@ public class MigrateCommandParsingTests
     [Fact]
     public void MigrationsDirOption_AcceptsCustomPath()
     {
-        var result = _rootCommand.Parse("migrate --migrations-dir ./custom status");
+        var result = _rootCommand.Parse("--migrations-dir ./custom migrate status");
         Assert.Empty(result.Errors);
     }
 
@@ -97,7 +116,7 @@ public class MigrateCommandParsingTests
     [Fact]
     public void MigratePlanStatistics_ParsesStatisticsDirOption()
     {
-        var result = _rootCommand.Parse("migrate plan statistics --statistics-dir custom/path");
+        var result = _rootCommand.Parse("--statistics-dir custom/path migrate plan statistics");
         Assert.Empty(result.Errors);
     }
 
@@ -125,14 +144,14 @@ public class MigrateCommandParsingTests
     [Fact]
     public void MigratePlanStatistics_ParsesAllFlags()
     {
-        var result = _rootCommand.Parse("migrate plan statistics --include-deletes --allow-recreate --statistics-dir stats --statistic PlayerScore");
+        var result = _rootCommand.Parse("--statistics-dir stats migrate plan statistics --include-deletes --allow-recreate --statistic PlayerScore");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
-    public void MigratePlanStatistics_InheritsMigrationsDirFromGroup()
+    public void MigratePlanStatistics_InheritsMigrationsDirFromRoot()
     {
-        var result = _rootCommand.Parse("migrate --migrations-dir ./custom plan statistics");
+        var result = _rootCommand.Parse("--migrations-dir ./custom migrate plan statistics");
         Assert.Empty(result.Errors);
     }
 
@@ -157,7 +176,7 @@ public class MigrateCommandParsingTests
     [Fact]
     public void MigratePlanLeaderboards_ParsesLeaderboardsDirOption()
     {
-        var result = _rootCommand.Parse("migrate plan leaderboards --leaderboards-dir custom/path");
+        var result = _rootCommand.Parse("--leaderboards-dir custom/path migrate plan leaderboards");
         Assert.Empty(result.Errors);
     }
 
@@ -185,14 +204,14 @@ public class MigrateCommandParsingTests
     [Fact]
     public void MigratePlanLeaderboards_ParsesAllFlags()
     {
-        var result = _rootCommand.Parse("migrate plan leaderboards --include-deletes --allow-recreate --leaderboards-dir lbs --name TopScores");
+        var result = _rootCommand.Parse("--leaderboards-dir lbs migrate plan leaderboards --include-deletes --allow-recreate --name TopScores");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
-    public void MigratePlanLeaderboards_InheritsMigrationsDirFromGroup()
+    public void MigratePlanLeaderboards_InheritsMigrationsDirFromRoot()
     {
-        var result = _rootCommand.Parse("migrate --migrations-dir ./custom plan leaderboards");
+        var result = _rootCommand.Parse("--migrations-dir ./custom migrate plan leaderboards");
         Assert.Empty(result.Errors);
     }
 

@@ -19,13 +19,32 @@ public class CodegenCommandParsingTests
             DefaultValueFactory = _ => OutputFormat.Json,
             Recursive = true,
         };
+        var migrationsDirOption = new Option<string>("--migrations-dir")
+        {
+            DefaultValueFactory = _ => "migrations",
+            Recursive = true,
+        };
+        var statisticsDirOption = new Option<string>("--statistics-dir")
+        {
+            DefaultValueFactory = _ => "statistics",
+            Recursive = true,
+        };
+        var leaderboardsDirOption = new Option<string>("--leaderboards-dir")
+        {
+            DefaultValueFactory = _ => "leaderboards",
+            Recursive = true,
+        };
 
-        _globalOptions = new GlobalOptions(titleIdOption, secretKeyOption, outputOption);
+        _globalOptions = new GlobalOptions(titleIdOption, secretKeyOption, outputOption,
+            migrationsDirOption, statisticsDirOption, leaderboardsDirOption);
 
         _rootCommand = new RootCommand("test");
         _rootCommand.Add(titleIdOption);
         _rootCommand.Add(secretKeyOption);
         _rootCommand.Add(outputOption);
+        _rootCommand.Add(migrationsDirOption);
+        _rootCommand.Add(statisticsDirOption);
+        _rootCommand.Add(leaderboardsDirOption);
         _rootCommand.Add(CodegenCommands.CreateGroup(_globalOptions));
     }
 
@@ -49,7 +68,7 @@ public class CodegenCommandParsingTests
     public void CodegenStatistics_ParsesGroupLevelOptions()
     {
         var result = _rootCommand.Parse(
-            "codegen --statistics-dir custom/stats --output-dir custom/out --namespace My.Namespace statistics");
+            "--statistics-dir custom/stats codegen --output-dir custom/out --namespace My.Namespace statistics");
         Assert.Empty(result.Errors);
     }
 
@@ -73,7 +92,7 @@ public class CodegenCommandParsingTests
     public void CodegenLeaderboards_ParsesGroupLevelOptions()
     {
         var result = _rootCommand.Parse(
-            "codegen --statistics-dir custom/stats --leaderboards-dir custom/lbs --output-dir custom/out --namespace My.Namespace leaderboards");
+            "--statistics-dir custom/stats --leaderboards-dir custom/lbs codegen --output-dir custom/out --namespace My.Namespace leaderboards");
         Assert.Empty(result.Errors);
     }
 
@@ -90,7 +109,7 @@ public class CodegenCommandParsingTests
     public void CodegenAll_ParsesGroupLevelOptions()
     {
         var result = _rootCommand.Parse(
-            "codegen --statistics-dir custom/stats --leaderboards-dir custom/lbs --output-dir custom/out --namespace My.Namespace all");
+            "--statistics-dir custom/stats --leaderboards-dir custom/lbs codegen --output-dir custom/out --namespace My.Namespace all");
         Assert.Empty(result.Errors);
     }
 

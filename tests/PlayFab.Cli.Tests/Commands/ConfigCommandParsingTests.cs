@@ -20,12 +20,32 @@ public class ConfigCommandParsingTests
             Recursive = true,
         };
 
-        _globalOptions = new GlobalOptions(titleIdOption, secretKeyOption, outputOption);
+        var migrationsDirOption = new Option<string>("--migrations-dir")
+        {
+            DefaultValueFactory = _ => "migrations",
+            Recursive = true,
+        };
+        var statisticsDirOption = new Option<string>("--statistics-dir")
+        {
+            DefaultValueFactory = _ => "statistics",
+            Recursive = true,
+        };
+        var leaderboardsDirOption = new Option<string>("--leaderboards-dir")
+        {
+            DefaultValueFactory = _ => "leaderboards",
+            Recursive = true,
+        };
+
+        _globalOptions = new GlobalOptions(titleIdOption, secretKeyOption, outputOption,
+            migrationsDirOption, statisticsDirOption, leaderboardsDirOption);
 
         _rootCommand = new RootCommand("test");
         _rootCommand.Add(titleIdOption);
         _rootCommand.Add(secretKeyOption);
         _rootCommand.Add(outputOption);
+        _rootCommand.Add(migrationsDirOption);
+        _rootCommand.Add(statisticsDirOption);
+        _rootCommand.Add(leaderboardsDirOption);
         _rootCommand.Add(ConfigCommands.CreateGroup(_globalOptions));
     }
 

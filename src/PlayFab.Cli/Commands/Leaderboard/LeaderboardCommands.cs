@@ -13,20 +13,19 @@ public static class LeaderboardCommands
 {
     public static Command CreateGroup(GlobalOptions globalOptions)
     {
-        var leaderboardsDirOption = new Option<string>("--leaderboards-dir")
-        {
-            Description = "Path to leaderboard definitions directory",
-            DefaultValueFactory = _ => "leaderboards",
-            Recursive = true,
-        };
-
         var group = new Command("leaderboard", "Read back leaderboard rankings and definitions");
-        group.Add(leaderboardsDirOption);
         group.Add(CreateGetCommand(globalOptions));
-        group.Add(CreateDefinitionCommand(globalOptions));
-        group.Add(CreatePullCommand(globalOptions, leaderboardsDirOption));
+        group.Add(CreateDefinitionGroup(globalOptions));
         group.Add(CreateNukeCommand(globalOptions));
         return group;
+    }
+
+    private static Command CreateDefinitionGroup(GlobalOptions globalOptions)
+    {
+        var definitionGroup = new Command("definition", "Inspect and pull leaderboard definitions");
+        definitionGroup.Add(CreateDefinitionShowCommand(globalOptions));
+        definitionGroup.Add(CreateDefinitionPullCommand(globalOptions));
+        return definitionGroup;
     }
 
     private static Command CreateGetCommand(GlobalOptions globalOptions)
@@ -130,7 +129,7 @@ public static class LeaderboardCommands
         return command;
     }
 
-    private static Command CreateDefinitionCommand(GlobalOptions globalOptions)
+    private static Command CreateDefinitionShowCommand(GlobalOptions globalOptions)
     {
         var nameOption = new Option<string>("--name")
         {
@@ -138,7 +137,7 @@ public static class LeaderboardCommands
             Required = true,
         };
 
-        var command = new Command("definition", "Display a leaderboard's definition (columns, sort/link config, versioning) straight from PlayFab");
+        var command = new Command("show", "Display a leaderboard's definition (columns, sort/link config, versioning) straight from PlayFab");
         command.Add(nameOption);
 
         command.SetAction(async parseResult =>
@@ -217,7 +216,7 @@ public static class LeaderboardCommands
         return command;
     }
 
-    private static Command CreatePullCommand(GlobalOptions globalOptions, Option<string> leaderboardsDirOption)
+    private static Command CreateDefinitionPullCommand(GlobalOptions globalOptions)
     {
         var nameOption = new Option<string?>("--name")
         {
@@ -238,7 +237,7 @@ public static class LeaderboardCommands
             var secretKey = parseResult.GetValue(globalOptions.SecretKey);
             var leaderboardName = parseResult.GetValue(nameOption);
             var pullAll = parseResult.GetValue(allOption);
-            var leaderboardsDir = parseResult.GetValue(leaderboardsDirOption)!;
+            var leaderboardsDir = parseResult.GetValue(globalOptions.LeaderboardsDir)!;
 
             if (!pullAll && leaderboardName is null)
             {

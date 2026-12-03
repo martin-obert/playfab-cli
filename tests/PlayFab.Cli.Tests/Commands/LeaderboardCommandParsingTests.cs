@@ -19,13 +19,32 @@ public class LeaderboardCommandParsingTests
             DefaultValueFactory = _ => OutputFormat.Json,
             Recursive = true,
         };
+        var migrationsDirOption = new Option<string>("--migrations-dir")
+        {
+            DefaultValueFactory = _ => "migrations",
+            Recursive = true,
+        };
+        var statisticsDirOption = new Option<string>("--statistics-dir")
+        {
+            DefaultValueFactory = _ => "statistics",
+            Recursive = true,
+        };
+        var leaderboardsDirOption = new Option<string>("--leaderboards-dir")
+        {
+            DefaultValueFactory = _ => "leaderboards",
+            Recursive = true,
+        };
 
-        _globalOptions = new GlobalOptions(titleIdOption, secretKeyOption, outputOption);
+        _globalOptions = new GlobalOptions(titleIdOption, secretKeyOption, outputOption,
+            migrationsDirOption, statisticsDirOption, leaderboardsDirOption);
 
         _rootCommand = new RootCommand("test");
         _rootCommand.Add(titleIdOption);
         _rootCommand.Add(secretKeyOption);
         _rootCommand.Add(outputOption);
+        _rootCommand.Add(migrationsDirOption);
+        _rootCommand.Add(statisticsDirOption);
+        _rootCommand.Add(leaderboardsDirOption);
         _rootCommand.Add(LeaderboardCommands.CreateGroup(_globalOptions));
     }
 
@@ -67,14 +86,14 @@ public class LeaderboardCommandParsingTests
     [Fact]
     public void LeaderboardDefinition_ParsesWithRequiredOption()
     {
-        var result = _rootCommand.Parse("leaderboard definition --name TopScores");
+        var result = _rootCommand.Parse("leaderboard definition show --name TopScores");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void LeaderboardDefinition_MissingName_ReturnsParseError()
     {
-        var result = _rootCommand.Parse("leaderboard definition");
+        var result = _rootCommand.Parse("leaderboard definition show");
         Assert.NotEmpty(result.Errors);
     }
 
@@ -92,28 +111,28 @@ public class LeaderboardCommandParsingTests
     [Fact]
     public void LeaderboardPull_ParsesWithNameOption()
     {
-        var result = _rootCommand.Parse("leaderboard pull --name TopScores");
+        var result = _rootCommand.Parse("leaderboard definition pull --name TopScores");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void LeaderboardPull_ParsesWithAllOption()
     {
-        var result = _rootCommand.Parse("leaderboard pull --all");
+        var result = _rootCommand.Parse("leaderboard definition pull --all");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void LeaderboardPull_ParsesLeaderboardsDirOption()
     {
-        var result = _rootCommand.Parse("leaderboard --leaderboards-dir custom/path pull --all");
+        var result = _rootCommand.Parse("--leaderboards-dir custom/path leaderboard definition pull --all");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void LeaderboardPull_GlobalOptionsPropagated()
     {
-        var result = _rootCommand.Parse("--title-id GLOBAL leaderboard pull --all");
+        var result = _rootCommand.Parse("--title-id GLOBAL leaderboard definition pull --all");
 
         Assert.Empty(result.Errors);
         Assert.Equal("GLOBAL", result.GetValue(_globalOptions.TitleId));

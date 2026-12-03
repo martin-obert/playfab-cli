@@ -8,18 +8,6 @@ public static class CodegenCommands
 {
     public static Command CreateGroup(GlobalOptions globalOptions)
     {
-        var statisticsDirOption = new Option<string>("--statistics-dir")
-        {
-            Description = "Path to statistic definitions directory",
-            DefaultValueFactory = _ => "statistics",
-            Recursive = true,
-        };
-        var leaderboardsDirOption = new Option<string>("--leaderboards-dir")
-        {
-            Description = "Path to leaderboard definitions directory",
-            DefaultValueFactory = _ => "leaderboards",
-            Recursive = true,
-        };
         var outputDirOption = new Option<string>("--output-dir")
         {
             Description = "Directory to write generated C# files to",
@@ -34,17 +22,15 @@ public static class CodegenCommands
         };
 
         var group = new Command("codegen", "Generate strongly-typed C# classes from statistic/leaderboard definition files");
-        group.Add(statisticsDirOption);
-        group.Add(leaderboardsDirOption);
         group.Add(outputDirOption);
         group.Add(namespaceOption);
-        group.Add(CreateStatisticsCommand(statisticsDirOption, outputDirOption, namespaceOption));
-        group.Add(CreateLeaderboardsCommand(statisticsDirOption, leaderboardsDirOption, outputDirOption, namespaceOption));
-        group.Add(CreateAllCommand(statisticsDirOption, leaderboardsDirOption, outputDirOption, namespaceOption));
+        group.Add(CreateStatisticsCommand(globalOptions, outputDirOption, namespaceOption));
+        group.Add(CreateLeaderboardsCommand(globalOptions, outputDirOption, namespaceOption));
+        group.Add(CreateAllCommand(globalOptions, outputDirOption, namespaceOption));
         return group;
     }
 
-    private static Command CreateStatisticsCommand(Option<string> statisticsDirOption, Option<string> outputDirOption, Option<string> namespaceOption)
+    private static Command CreateStatisticsCommand(GlobalOptions globalOptions, Option<string> outputDirOption, Option<string> namespaceOption)
     {
         var nameOption = new Option<string?>("--name")
         {
@@ -56,7 +42,7 @@ public static class CodegenCommands
 
         command.SetAction(parseResult =>
         {
-            var statisticsDir = parseResult.GetValue(statisticsDirOption)!;
+            var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
             var outputDir = parseResult.GetValue(outputDirOption)!;
             var @namespace = parseResult.GetValue(namespaceOption)!;
             var name = parseResult.GetValue(nameOption);
@@ -79,7 +65,7 @@ public static class CodegenCommands
     }
 
     private static Command CreateLeaderboardsCommand(
-        Option<string> statisticsDirOption, Option<string> leaderboardsDirOption, Option<string> outputDirOption, Option<string> namespaceOption)
+        GlobalOptions globalOptions, Option<string> outputDirOption, Option<string> namespaceOption)
     {
         var nameOption = new Option<string?>("--name")
         {
@@ -91,14 +77,12 @@ public static class CodegenCommands
 
         command.SetAction(parseResult =>
         {
-            var statisticsDir = parseResult.GetValue(statisticsDirOption)!;
-            var leaderboardsDir = parseResult.GetValue(leaderboardsDirOption)!;
+            var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
+            var leaderboardsDir = parseResult.GetValue(globalOptions.LeaderboardsDir)!;
             var outputDir = parseResult.GetValue(outputDirOption)!;
             var @namespace = parseResult.GetValue(namespaceOption)!;
             var name = parseResult.GetValue(nameOption);
 
-            // Statistics are always loaded in full (unfiltered) so linked-column type resolution works
-            // even when --name narrows which leaderboards get generated.
             var statistics = LoadAndValidateStatistics(statisticsDir, nameFilter: null);
             if (statistics is null)
                 return;
@@ -121,14 +105,14 @@ public static class CodegenCommands
     }
 
     private static Command CreateAllCommand(
-        Option<string> statisticsDirOption, Option<string> leaderboardsDirOption, Option<string> outputDirOption, Option<string> namespaceOption)
+        GlobalOptions globalOptions, Option<string> outputDirOption, Option<string> namespaceOption)
     {
         var command = new Command("all", "Generate C# classes from both statistic and leaderboard definition files");
 
         command.SetAction(parseResult =>
         {
-            var statisticsDir = parseResult.GetValue(statisticsDirOption)!;
-            var leaderboardsDir = parseResult.GetValue(leaderboardsDirOption)!;
+            var statisticsDir = parseResult.GetValue(globalOptions.StatisticsDir)!;
+            var leaderboardsDir = parseResult.GetValue(globalOptions.LeaderboardsDir)!;
             var outputDir = parseResult.GetValue(outputDirOption)!;
             var @namespace = parseResult.GetValue(namespaceOption)!;
 

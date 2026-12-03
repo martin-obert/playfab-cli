@@ -19,13 +19,32 @@ public class StatsCommandParsingTests
             DefaultValueFactory = _ => OutputFormat.Json,
             Recursive = true,
         };
+        var migrationsDirOption = new Option<string>("--migrations-dir")
+        {
+            DefaultValueFactory = _ => "migrations",
+            Recursive = true,
+        };
+        var statisticsDirOption = new Option<string>("--statistics-dir")
+        {
+            DefaultValueFactory = _ => "statistics",
+            Recursive = true,
+        };
+        var leaderboardsDirOption = new Option<string>("--leaderboards-dir")
+        {
+            DefaultValueFactory = _ => "leaderboards",
+            Recursive = true,
+        };
 
-        _globalOptions = new GlobalOptions(titleIdOption, secretKeyOption, outputOption);
+        _globalOptions = new GlobalOptions(titleIdOption, secretKeyOption, outputOption,
+            migrationsDirOption, statisticsDirOption, leaderboardsDirOption);
 
         _rootCommand = new RootCommand("test");
         _rootCommand.Add(titleIdOption);
         _rootCommand.Add(secretKeyOption);
         _rootCommand.Add(outputOption);
+        _rootCommand.Add(migrationsDirOption);
+        _rootCommand.Add(statisticsDirOption);
+        _rootCommand.Add(leaderboardsDirOption);
         _rootCommand.Add(StatsCommands.CreateGroup(_globalOptions));
     }
 
@@ -109,14 +128,14 @@ public class StatsCommandParsingTests
     [Fact]
     public void StatsDefinition_ParsesWithRequiredOption()
     {
-        var result = _rootCommand.Parse("stats definition --statistic PlayerScore");
+        var result = _rootCommand.Parse("stats definition show --statistic PlayerScore");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void StatsDefinition_MissingStatistic_ReturnsParseError()
     {
-        var result = _rootCommand.Parse("stats definition");
+        var result = _rootCommand.Parse("stats definition show");
         Assert.NotEmpty(result.Errors);
     }
 
@@ -132,35 +151,35 @@ public class StatsCommandParsingTests
     [Fact]
     public void StatsPull_ParsesStatisticOption()
     {
-        var result = _rootCommand.Parse("stats pull --statistic PlayerScore");
+        var result = _rootCommand.Parse("stats definition pull --statistic PlayerScore");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void StatsPull_ParsesAllOption()
     {
-        var result = _rootCommand.Parse("stats pull --all");
+        var result = _rootCommand.Parse("stats definition pull --all");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void StatsPull_ParsesStatisticsDirOption()
     {
-        var result = _rootCommand.Parse("stats pull --all --statistics-dir custom/path");
+        var result = _rootCommand.Parse("--statistics-dir custom/path stats definition pull --all");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
     public void StatsPull_ParsesWithoutAnyOption()
     {
-        var result = _rootCommand.Parse("stats pull");
+        var result = _rootCommand.Parse("stats definition pull");
         Assert.Empty(result.Errors);
     }
 
     [Fact]
-    public void StatsPull_StatisticsDirPropagatesFromGroup()
+    public void StatsPull_StatisticsDirPropagatesFromRoot()
     {
-        var result = _rootCommand.Parse("stats --statistics-dir custom/path pull --all");
+        var result = _rootCommand.Parse("--statistics-dir custom/path stats definition pull --all");
         Assert.Empty(result.Errors);
     }
 
