@@ -1,6 +1,16 @@
 # playfab leaderboard
 
-Read leaderboard rankings and definitions, pull definition files, and manage the leaderboard lifecycle on a PlayFab title.
+Manage leaderboard rankings, definitions and entries on a PlayFab title.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success |
+| 1 | Failure (API error, auth error, collateral guard blocked) |
+| 3 | Partial failure (batch command succeeded for some items, failed for others) |
+
+All status and progress text goes to stderr. stdout carries only JSON or table output, so `playfab leaderboard ... | jq .` works.
 
 ## Commands
 
@@ -42,6 +52,37 @@ playfab leaderboard get --name TopScores --starting-position 50 --page-size 50
 
 # Read a previous version
 playfab leaderboard get --name TopScores --version 2
+```
+
+---
+
+### `playfab leaderboard clear`
+
+Remove specific player entries from a leaderboard. For linked leaderboards, automatically clears the linked statistics (which removes the leaderboard entries).
+
+**Collateral guard:** When a linked statistic is also linked to *other* leaderboards, the command refuses without `--force` and names the affected leaderboards. This prevents accidentally removing a player from leaderboards you didn't intend to touch.
+
+**Options:**
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `--name` | string | *(required)* Name of the leaderboard |
+| `--player-id` | string[] | *(required)* Player entity ID(s) to remove (repeatable) |
+| `--force` | flag | Proceed even when clearing would affect other leaderboards |
+
+**Exit codes:** 0 if all players cleared, 1 if none cleared (or collateral guard blocked), 3 if some but not all cleared.
+
+**Examples:**
+
+```bash
+# Clear a single player
+playfab leaderboard clear --name TopScores --player-id ABC123
+
+# Clear multiple players
+playfab leaderboard clear --name TopScores --player-id ABC123 --player-id DEF456
+
+# Force clear when linked statistic affects other leaderboards
+playfab leaderboard clear --name TopScores --player-id ABC123 --force
 ```
 
 ---
@@ -117,6 +158,8 @@ This writes files to `leaderboards/` (or the configured `--leaderboards-dir`). S
 Delete **every** leaderboard definition on the title. Irreversible.
 
 Automatically unlinks from any statistics before deleting. Continues past individual failures and reports a final count. Order-independent with `stats nuke` — either can run first.
+
+**Exit codes:** 0 if all deleted, 1 if none deleted, 3 if some but not all deleted.
 
 > **Warning:** This deletes all leaderboards on the title, not just ones created by this tool. All ranking data is lost permanently.
 

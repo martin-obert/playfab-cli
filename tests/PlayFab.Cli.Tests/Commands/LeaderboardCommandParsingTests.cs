@@ -177,6 +177,13 @@ public class LeaderboardCommandParsingTests
         Assert.Equal("GLOBAL", result.GetValue(_globalOptions.TitleId));
     }
 
+    [Fact]
+    public void LeaderboardClear_ParsesForceOption()
+    {
+        var result = _rootCommand.Parse("leaderboard clear --name TopScores --player-id ABC123 --force");
+        Assert.Empty(result.Errors);
+    }
+
     // --- nuke ---
 
     [Fact]
