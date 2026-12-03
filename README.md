@@ -11,13 +11,22 @@ Packaged as a `dotnet tool` via NuGet.
 
 ## Installation
 
+Download the latest `.nupkg` from [GitHub Releases](https://github.com/martin-obert/playfab-cli/releases), then install it as a dotnet tool:
+
 ```bash
-# Global install
-dotnet tool install --global PlayFab.Cli
+# Global install from a downloaded .nupkg
+dotnet tool install --global --add-source . PlayFab.Cli
 
 # Or as a local tool
 dotnet new tool-manifest
-dotnet tool install PlayFab.Cli
+dotnet tool install --add-source . PlayFab.Cli
+```
+
+Or build and pack from source:
+
+```bash
+dotnet pack src/PlayFab.Cli/PlayFab.Cli.csproj -o artifacts
+dotnet tool install --global --add-source artifacts PlayFab.Cli
 ```
 
 ## Quick Start
