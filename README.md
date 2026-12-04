@@ -113,12 +113,16 @@ playfab
 │   │       └── --all                Pull all statistic definitions from PlayFab
 │   └── nuke                         Delete ALL statistic definitions on the title (irreversible)
 │
-├── leaderboard                      Read back leaderboard rankings and definitions
+├── leaderboard                      Manage leaderboard rankings, definitions and entries
 │   ├── get                          Read back a leaderboard's ranked entries straight from PlayFab
 │   │   ├── --name <string>          Name of the leaderboard to display (required)
 │   │   ├── --page-size <uint>       Maximum number of ranked entries to return (default: 100)
 │   │   ├── --starting-position <uint>   Zero-based rank to start reading from
 │   │   └── --version <uint>         Leaderboard version to read (omit for current/live)
+│   ├── clear                        Remove specific player entries from a leaderboard
+│   │   ├── --name <string>          Name of the leaderboard to clear entries from (required)
+│   │   ├── --player-id <string[]>   Player entity ID(s) to remove (repeatable, required)
+│   │   └── --force                  Proceed even when clearing linked statistics would affect other leaderboards
 │   ├── definition                   Inspect and pull leaderboard definitions
 │   │   ├── show                     Display a leaderboard's definition (columns, sort/link config, versioning)
 │   │   │   └── --name <string>      Name of the leaderboard to display (required)
@@ -165,6 +169,7 @@ Use `playfab config show` to see the resolved values and where each comes from.
 - [Definition Files](docs/definition-files.md) — desired-state `statistics/*.yml` and `leaderboards/*.yml` format
 - [ADR-0001: Partial Migration Failure Handling](docs/adr/0001-partial-migration-failure-handling.md)
 - [ADR-0002: Synthetic Player Accounts](docs/adr/0002-synthetic-player-accounts.md)
+- [ADR-0003: Output and Exit Code Contract](docs/adr/0003-output-and-exit-code-contract.md)
 
 ## Development
 
